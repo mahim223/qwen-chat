@@ -1449,6 +1449,11 @@ setStatus('checking');
   var CONTINUE_PROMPT = 'আগের উত্তরটি যেখানে শেষ হয়েছে ঠিক সেখান থেকেই চালিয়ে যাও। আগের অংশ আবার লিখো না, কোনো ভূমিকা বা মন্তব্য ছাড়া শুধু বাকি অংশ লেখো।';
 
   var chatEl, emptyEl, inputEl, sendEl, stopEl;
+  chatEl = document.getElementById('chat');
+  emptyEl = document.getElementById('emptyState');
+  inputEl = document.getElementById('input');
+  sendEl = document.getElementById('sendBtn');
+  stopEl = document.getElementById('stopBtn');
   var busy = false;              // true while a request is running
   var controller = null;         // AbortController of the running request
   var chatEpoch = 0;             // bumped when chat is cleared/imported, so late replies are dropped
