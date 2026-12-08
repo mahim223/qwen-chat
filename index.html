@@ -1,0 +1,2887 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Qwen Chat</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>
+/* =========================================================
+   Qwen Chat — AMOLED black, mobile-first, one-hand layout
+   System fonts only. No external resources.
+   ========================================================= */
+:root{
+  --bg:#000;
+  --surface:#0c0c0f;
+  --surface2:#15151a;
+  --surface3:#1e1e25;
+  --line:#26262e;
+  --text:#ededf2;
+  --muted:#8d8d99;
+  --accent:#8b7cff;
+  --accent-dim:#2b2570;
+  --accent-ink:#0b0720;
+  --green:#33d17a;
+  --red:#ff5c63;
+  --amber:#f6b93b;
+  --fs:17px; /* chat font size, controlled from settings */
+  --font:"Noto Sans Bengali","Hind Siliguri","Kalpurush","Nirmala UI","Vrinda",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono","Courier New",monospace;
+  --sat:env(safe-area-inset-top,0px);
+  --sab:env(safe-area-inset-bottom,0px);
+  --sal:env(safe-area-inset-left,0px);
+  --sar:env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:var(--text);font-family:var(--font);font-size:16px;line-height:1.5;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+body{overflow:hidden}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:not-allowed}
+::selection{background:var(--accent-dim)}
+
+/* ---------- Generic buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 20px;border-radius:14px;font-weight:700;font-size:16px;background:var(--surface3);color:var(--text);border:1px solid var(--line);transition:transform .08s,background .15s}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn.danger{background:rgba(255,92,99,.12);color:var(--red);border-color:rgba(255,92,99,.4)}
+.btn.ghost{background:transparent}
+.btn.small{min-height:44px;padding:0 14px;font-size:14px;border-radius:12px}
+.btn.block{width:100%}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap}
+.btn-row .btn{flex:1;min-width:120px}
+.icon-btn{width:48px;height:48px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:20px;color:var(--muted);background:var(--surface2)}
+.icon-btn:active{background:var(--surface3);color:var(--text)}
+
+/* ---------- App shell ---------- */
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar);background:#000}
+body.locked #app{visibility:hidden}
+
+/* Header */
+.app-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line);flex:none}
+.brand{min-width:0}
+.brand h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.2px;line-height:1.2}
+.clock{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:1px}
+
+/* Status pill */
+.pill{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:14px;font-weight:700;color:var(--muted)}
+.pill .dot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+.pill.online{color:var(--green);border-color:rgba(51,209,122,.35)}
+.pill.online .dot{background:var(--green);box-shadow:0 0 8px var(--green)}
+.pill.offline{color:var(--red);border-color:rgba(255,92,99,.35)}
+.pill.offline .dot{background:var(--red)}
+.pill.checking{color:var(--amber);border-color:rgba(246,185,59,.35)}
+.pill.checking .dot{background:var(--amber);animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+
+/* Context meter */
+.ctx{display:flex;align-items:center;gap:10px;padding:5px 14px;font-size:11.5px;color:var(--muted);flex:none;font-variant-numeric:tabular-nums}
+.ctx-bar{flex:1;height:5px;border-radius:5px;background:var(--surface3);overflow:hidden}
+.ctx-fill{height:100%;width:0;border-radius:5px;background:var(--green);transition:width .3s ease,background .3s}
+.ctx.warn .ctx-fill{background:var(--amber)}
+.ctx.danger .ctx-fill{background:var(--red)}
+.ctx.warn #ctxPct{color:var(--amber)}
+.ctx.danger #ctxPct{color:var(--red)}
+#ctxLabel{white-space:nowrap}
+#ctxPct{min-width:34px;text-align:right;white-space:nowrap}
+
+/* Chat area */
+#chat{flex:1;min-height:0;overflow-y:auto;padding:12px 12px 8px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;height:100%;min-height:200px;padding:20px;color:var(--muted)}
+.empty .big{font-size:42px;line-height:1}
+.empty h2{margin:0;font-size:20px;color:var(--text)}
+.empty p{margin:0;font-size:15px;max-width:290px}
+
+/* Messages */
+.msg{display:flex;flex-direction:column;margin:12px 0;max-width:100%}
+.msg.user{align-items:flex-end}
+.msg.assistant{align-items:flex-start}
+.bubble{max-width:94%;padding:10px 14px;border-radius:18px;font-size:var(--fs);line-height:1.7;overflow-wrap:anywhere;word-break:break-word}
+.msg.user .bubble{background:var(--accent-dim);border:1px solid rgba(139,124,255,.45);border-bottom-right-radius:6px;white-space:pre-wrap}
+.msg.assistant .bubble{background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:6px}
+.msg.error .bubble{border-color:rgba(255,92,99,.5);color:#ffb3b6}
+.msg-meta{font-size:11.5px;color:var(--muted);margin:3px 6px 0}
+.msg-tools{display:flex;gap:6px;margin:4px 2px 0;flex-wrap:wrap}
+.msg-tools button{min-height:36px;padding:0 12px;border-radius:10px;font-size:12.5px;color:var(--muted);background:var(--surface2)}
+.msg-tools button:active{background:var(--surface3);color:var(--text)}
+.bubble.streaming::after{content:"▍";color:var(--accent);margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.typing{display:inline-flex;gap:5px;padding:6px 2px}
+.typing span{width:8px;height:8px;border-radius:50%;background:var(--muted);animation:bounce 1.2s infinite ease-in-out}
+.typing span:nth-child(2){animation-delay:.15s}
+.typing span:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,80%,100%{transform:translateY(0);opacity:.4}40%{transform:translateY(-5px);opacity:1}}
+
+/* Rendered markdown inside bubbles */
+.md>:first-child{margin-top:0}
+.md>:last-child{margin-bottom:0}
+.md p{margin:.55em 0;white-space:pre-wrap}
+.md h1,.md h2,.md h3,.md h4{margin:.9em 0 .4em;line-height:1.35}
+.md h1{font-size:1.3em}.md h2{font-size:1.18em}.md h3,.md h4{font-size:1.06em}
+.md ul,.md ol{margin:.5em 0;padding-left:1.5em}
+.md li{margin:.2em 0}
+.md a{color:var(--accent);text-decoration:underline;word-break:break-all}
+.md blockquote{margin:.6em 0;padding:.2em 0 .2em 12px;border-left:3px solid var(--accent-dim);color:#c5c5d0}
+.md hr{border:0;border-top:1px solid var(--line);margin:1em 0}
+.md table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%;margin:.6em 0;font-size:.92em}
+.md th,.md td{border:1px solid var(--line);padding:6px 10px;text-align:left}
+.md th{background:var(--surface2)}
+.md strong{font-weight:700}
+.md :not(pre)>code{font-family:var(--mono);font-size:.88em;background:var(--surface3);padding:2px 6px;border-radius:6px;color:#d9d2ff}
+.think{margin:.5em 0;border:1px dashed var(--line);border-radius:12px;padding:6px 12px;color:var(--muted);font-size:.92em}
+.think summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
+
+/* Code blocks */
+.codeblock{margin:.7em 0;border:1px solid var(--line);border-radius:12px;background:#07070a;overflow:hidden}
+.codehead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px 4px 12px;background:#101015;font-size:12px;color:var(--muted);font-family:var(--mono)}
+.codehead .copy-btn{min-height:40px;padding:0 14px;border-radius:10px;font-size:12.5px;color:var(--text);background:var(--surface3);font-family:var(--font)}
+.codehead .copy-btn:active{background:var(--accent-dim)}
+.codeblock pre,.md pre{margin:0;padding:12px 14px;overflow-x:auto;-webkit-overflow-scrolling:touch;font-family:var(--mono);font-size:calc(var(--fs) * .8);line-height:1.55;color:#e6e6ef;tab-size:2;white-space:pre}
+.codeblock code{font-family:inherit;background:none;padding:0}
+
+/* Composer */
+.composer{display:flex;align-items:flex-end;gap:8px;padding:8px 10px;border-top:1px solid var(--line);background:#000;flex:none}
+#input{flex:1;min-width:0;min-height:50px;max-height:38vh;max-height:38dvh;resize:none;border-radius:25px;padding:13px 18px;background:var(--surface);color:var(--text);border:1px solid var(--line);font:inherit;font-size:16px;line-height:1.5;outline:none;overflow-y:auto}
+#input:focus{border-color:var(--accent)}
+#input::placeholder{color:var(--muted)}
+.send-btn,.stop-btn{flex:none;min-width:78px;height:50px;padding:0 18px;border-radius:25px;font-weight:800;font-size:16px}
+.send-btn{background:var(--accent);color:var(--accent-ink)}
+.send-btn:active{filter:brightness(.85)}
+.stop-btn{background:rgba(255,92,99,.15);color:var(--red);border:1px solid rgba(255,92,99,.5)}
+
+/* Bottom toolbar (thumb reach) */
+.toolbar{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;padding:4px 6px calc(6px + var(--sab));border-top:1px solid var(--line);background:#000;flex:none}
+.tool-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;padding:4px 2px;border-radius:14px;font-size:11.5px;line-height:1.25;color:var(--muted);text-align:center}
+.tool-btn .ico{font-size:22px;line-height:1}
+.tool-btn:active{background:var(--surface2);color:var(--text)}
+.tool-btn.accent{color:var(--accent)}
+
+/* ---------- Panels (bottom sheets) ---------- */
+.backdrop{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.72);opacity:0;visibility:hidden;transition:opacity .2s}
+.backdrop.open{opacity:1;visibility:visible}
+.panel{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:center;visibility:hidden;pointer-events:none}
+.panel.open{visibility:visible;pointer-events:auto}
+.sheet{width:100%;max-width:640px;max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;transform:translateY(100%);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.panel.open .sheet{transform:translateY(0)}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px 10px 20px;flex:none;border-bottom:1px solid var(--line)}
+.sheet-head h2{margin:0;font-size:19px;font-weight:800}
+.sheet-body{flex:1;min-height:0;overflow-y:auto;padding:16px 18px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.sheet-foot{display:flex;gap:10px;padding:10px 18px calc(12px + var(--sab));border-top:1px solid var(--line);flex:none;background:var(--surface)}
+.sheet-foot .btn{flex:1}
+
+/* Form fields */
+.field{margin-bottom:16px}
+.field>label,.label{display:block;font-size:14px;font-weight:700;margin-bottom:6px;color:var(--text)}
+.hint{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.55}
+input[type="text"],input[type="url"],input[type="password"],input[type="number"],input[type="search"],textarea,select{width:100%;min-height:50px;padding:12px 14px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:14px;font:inherit;font-size:16px;outline:none;color-scheme:dark}
+textarea{resize:vertical;line-height:1.6;min-height:96px}
+textarea.mono{font-family:var(--mono);font-size:14.5px}
+input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+input::placeholder,textarea::placeholder{color:#5c5c68}
+.input-row{display:flex;gap:8px}
+.input-row input{flex:1;min-width:0}
+.input-row .btn{flex:none;min-width:84px;padding:0 14px}
+input[type="range"]{width:100%;height:44px;accent-color:var(--accent);background:none}
+.range-row{display:flex;align-items:center;gap:12px}
+.range-row span.val{min-width:52px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.font-preview{margin-top:8px;padding:10px 14px;border:1px dashed var(--line);border-radius:12px;font-size:var(--fs);line-height:1.7}
+.check-row{display:flex;align-items:center;gap:12px;min-height:50px;padding:6px 2px;font-size:15px}
+.check-row input{width:24px;height:24px;accent-color:var(--accent);flex:none}
+.section-title{margin:22px 0 10px;padding-top:16px;border-top:1px solid var(--line);font-size:15px;font-weight:800;color:var(--accent)}
+.counter{text-align:right;font-size:12px;color:var(--muted);margin-top:4px}
+
+/* Template tabs */
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:16px;margin-bottom:16px}
+.seg button{min-height:48px;border-radius:12px;font-size:14px;font-weight:700;color:var(--muted);line-height:1.25;padding:0 4px}
+.seg button.active{background:var(--accent-dim);color:#fff;box-shadow:inset 0 0 0 1px var(--accent)}
+
+/* History */
+.hist-tools{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.hist-list{display:flex;flex-direction:column;gap:8px}
+.hist-item{display:flex;align-items:center;gap:10px;min-height:60px;padding:8px 8px 8px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.hist-item.active{border-color:var(--accent)}
+.hist-main{flex:1;min-width:0;text-align:left;padding:4px 0}
+.hist-title{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-meta{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-del{width:46px;height:46px;border-radius:12px;color:var(--red);font-size:18px;flex:none}
+.hist-del:active{background:rgba(255,92,99,.15)}
+.empty-note{text-align:center;color:var(--muted);padding:24px 8px;font-size:14.5px;margin:0}
+.hist-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.hist-actions .btn.danger{grid-column:1/-1}
+
+/* ---------- PIN screen ---------- */
+.pin-screen{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:calc(20px + var(--sat)) 20px calc(20px + var(--sab));background:#000;overflow-y:auto}
+body:not(.locked) .pin-screen{display:none}
+.pin-logo{font-size:44px;line-height:1;margin-bottom:4px}
+.pin-screen h2{margin:0;font-size:24px;font-weight:800}
+.pin-hint{margin:0;color:var(--muted);font-size:14.5px;text-align:center;max-width:300px}
+.pin-dots{display:flex;gap:14px;justify-content:center;align-items:center;min-height:30px;margin:14px 0 4px}
+.pin-dot{width:15px;height:15px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px rgba(139,124,255,.6)}
+.pin-dots.shake{animation:shake .4s}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-7px)}80%{transform:translateX(7px)}}
+.pin-msg{min-height:22px;font-size:14px;color:var(--muted);text-align:center}
+.pin-msg.err{color:var(--red)}
+.keypad{display:grid;grid-template-columns:repeat(3,76px);gap:14px;margin:10px 0 6px}
+.key{width:76px;height:76px;border-radius:50%;background:var(--surface2);border:1px solid var(--line);font-size:28px;font-weight:600;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.key:active{background:var(--accent-dim);border-color:var(--accent)}
+.key.fn{font-size:22px;color:var(--muted)}
+.key.ok{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:800}
+.pin-reset{min-height:48px;padding:0 16px;color:var(--muted);font-size:13.5px;text-decoration:underline}
+
+/* ---------- Confirm modal ---------- */
+.modal{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.8)}
+.modal.open{display:flex}
+.modal-card{width:100%;max-width:360px;background:var(--surface2);border:1px solid var(--line);border-radius:20px;padding:20px}
+.modal-card p{margin:0 0 18px;font-size:16px;line-height:1.65}
+
+/* ---------- Toast ---------- */
+.toast{position:fixed;left:50%;bottom:calc(150px + var(--sab));z-index:300;max-width:calc(100% - 32px);transform:translate(-50%,12px);padding:12px 18px;border-radius:14px;background:var(--surface3);border:1px solid var(--line);color:var(--text);font-size:14.5px;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;box-shadow:0 6px 24px rgba(0,0,0,.7)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.ok{border-color:rgba(51,209,122,.5);color:var(--green)}
+.toast.error{border-color:rgba(255,92,99,.5);color:#ff9ea2}
+
+@media (min-width:700px){
+  #app{max-width:760px;margin:0 auto;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001s!important;transition-duration:.001s!important}
+}
+</style>
+</head>
+<body class="locked">
+
+<!-- ===================== PIN LOCK SCREEN ===================== -->
+<div id="pinScreen" class="pin-screen" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+  <div class="pin-logo" aria-hidden="true">🔒</div>
+  <h2 id="pinTitle">পিন দিন</h2>
+  <p id="pinHint" class="pin-hint">চ্যাট খুলতে আপনার পিন লিখুন</p>
+  <div id="pinDots" class="pin-dots" aria-live="polite"></div>
+  <div id="pinMsg" class="pin-msg" role="status"></div>
+  <div class="keypad">
+    <button type="button" class="key" id="pinKey1" aria-label="১">1</button>
+    <button type="button" class="key" id="pinKey2" aria-label="২">2</button>
+    <button type="button" class="key" id="pinKey3" aria-label="৩">3</button>
+    <button type="button" class="key" id="pinKey4" aria-label="৪">4</button>
+    <button type="button" class="key" id="pinKey5" aria-label="৫">5</button>
+    <button type="button" class="key" id="pinKey6" aria-label="৬">6</button>
+    <button type="button" class="key" id="pinKey7" aria-label="৭">7</button>
+    <button type="button" class="key" id="pinKey8" aria-label="৮">8</button>
+    <button type="button" class="key" id="pinKey9" aria-label="৯">9</button>
+    <button type="button" class="key fn" id="pinBackspace" aria-label="মুছুন">⌫</button>
+    <button type="button" class="key" id="pinKey0" aria-label="০">0</button>
+    <button type="button" class="key ok" id="pinSubmit" aria-label="নিশ্চিত করুন">✓</button>
+  </div>
+  <button type="button" class="pin-reset" id="pinReset">পিন ভুলে গেছি</button>
+</div>
+
+<!-- ===================== MAIN APP ===================== -->
+<div id="app">
+
+  <!-- Header: title, status pill, session clock -->
+  <header class="app-header" id="appHeader">
+    <div class="brand">
+      <h1 id="appTitle">Qwen Chat</h1>
+      <div id="sessionClock" class="clock" title="সেশনের সময়">সেশন —</div>
+    </div>
+    <button type="button" id="statusPill" class="pill checking" aria-live="polite" title="আবার চেক করতে ট্যাপ করুন">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="statusText">চেক হচ্ছে…</span>
+    </button>
+  </header>
+
+  <!-- Context meter -->
+  <div id="ctxMeter" class="ctx" role="progressbar" aria-label="কনটেক্সট মিটার" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <span id="ctxLabel">কনটেক্সট</span>
+    <div class="ctx-bar"><div id="ctxFill" class="ctx-fill"></div></div>
+    <span id="ctxPct">০%</span>
+  </div>
+
+  <!-- Chat area -->
+  <main id="chat" aria-live="polite">
+    <div id="emptyState" class="empty">
+      <div class="big" aria-hidden="true">💬</div>
+      <h2>কিছু লিখে শুরু করুন</h2>
+      <p>Qwen আপনার প্রশ্নের উত্তর দিতে প্রস্তুত। নিচের বক্সে লিখে পাঠান।</p>
+    </div>
+  </main>
+
+  <!-- Composer -->
+  <div id="composer" class="composer">
+    <textarea id="input" rows="1" placeholder="এখানে লিখুন…" aria-label="বার্তা লিখুন" autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea>
+    <button type="button" id="sendBtn" class="send-btn">পাঠান</button>
+    <button type="button" id="stopBtn" class="stop-btn" hidden>থামান</button>
+  </div>
+
+  <!-- Toolbar -->
+  <nav id="toolbar" class="toolbar" aria-label="টুলবার">
+    <button type="button" id="btnTemplates" class="tool-btn"><span class="ico" aria-hidden="true">📋</span><span>টেমপ্লেট</span></button>
+    <button type="button" id="btnBible" class="tool-btn"><span class="ico" aria-hidden="true">📖</span><span>স্টোরি বাইবেল</span></button>
+    <button type="button" id="btnHistory" class="tool-btn"><span class="ico" aria-hidden="true">🕘</span><span>ইতিহাস</span></button>
+    <button type="button" id="btnSettings" class="tool-btn"><span class="ico" aria-hidden="true">⚙️</span><span>সেটিংস</span></button>
+    <button type="button" id="btnColab" class="tool-btn accent"><span class="ico" aria-hidden="true">🚀</span><span>Colab চালু</span></button>
+  </nav>
+</div>
+
+<!-- ===================== PANELS ===================== -->
+<div id="panelBackdrop" class="backdrop"></div>
+
+<!-- Settings -->
+<section id="settingsPanel" class="panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" aria-hidden="true">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="settingsTitle">সেটিংস</h2>
+      <button type="button" id="settingsClose" class="icon-btn" data-close-panel aria-label="বন্ধ করুন">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="field">
+        <label for="setAddress">ব্যাকএন্ড ঠিকানা</label>
+        <input type="url" id="setAddress" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://xxxx.trycloudflare.com">
+        <div class="hint">Colab চালু করলে যে টানেল লিংক পাবেন, সেটা এখানে বসান। শেষে /v1 লাগবে না।</div>
+      </div>
+      <div class="field">
+        <label for="setToken">টোকেন (ঐচ্ছিক)</label>
+        <div class="input-row">
+          <input type="password" id="setToken" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <button type="button" id="tokenToggle" class="btn ghost">দেখান</button>
+        </div>
+        <div class="hint">ব্যাকএন্ডে পাসওয়ার্ড বা API key দেওয়া থাকলে তবেই লিখুন।</div>
+      </div>
+      <div class="field">
+        <label for="setModel">মডেলের নাম</label>
+        <input type="text" id="setModel" autocomplete="off" autocapitalize="none" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="setNotebook">Colab নোটবুকের লিংক</label>
+        <input type="url" id="setNotebook" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://colab.research.google.com/drive/...">
+        <div class="hint">নিচের “Colab চালু” বাটনে ট্যাপ করলে এই লিংক খুলবে।</div>
+      </div>
+      <div class="field">
+        <label for="setMaxTokens">উত্তরের সর্বোচ্চ দৈর্ঘ্য (টোকেন)</label>
+        <input type="number" id="setMaxTokens" inputmode="numeric" min="64" max="8192" step="64">
+        <div class="hint">৬৪ থেকে ৮১৯২ এর মধ্যে। বড় সংখ্যা মানে লম্বা উত্তর, কিন্তু ধীর।</div>
+      </div>
+      <div class="field">
+        <label for="setFontSize">লেখার সাইজ</label>
+        <div class="range-row">
+          <input type="range" id="setFontSize" min="14" max="24" step="1">
+          <span class="val" id="fontSizeVal">১৭</span>
+        </div>
+        <div class="font-preview" id="fontPreview">নমুনা: এই লেখাটি দেখতে কেমন লাগছে?</div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" id="settingsTest" class="btn">সংযোগ পরীক্ষা করুন</button>
+      </div>
+
+      <div class="section-title">পিন বদলান</div>
+      <div class="field">
+        <label for="pinOld">বর্তমান পিন</label>
+        <input type="password" id="pinOld" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="pinNew">নতুন পিন</label>
+        <input type="password" id="pinNew" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off">
+        <div class="hint">৪ থেকে ৮ সংখ্যা।</div>
+      </div>
+      <div class="field">
+        <label for="pinNew2">নতুন পিন আবার</label>
+        <input type="password" id="pinNew2" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off">
+      </div>
+      <div class="btn-row">
+        <button type="button" id="pinChangeBtn" class="btn">পিন বদলান</button>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button type="button" id="settingsSave" class="btn primary">সেভ করুন</button>
+    </div>
+  </div>
+</section>
+
+<!-- Templates (3 forms) -->
+<section id="templatesPanel" class="panel" role="dialog" aria-modal="true" aria-labelledby="templatesTitle" aria-hidden="true">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="templatesTitle">টেমপ্লেট</h2>
+      <button type="button" id="templatesClose" class="icon-btn" data-close-panel aria-label="বন্ধ করুন">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="seg" role="tablist">
+        <button type="button" id="tplTabStory" class="active" role="tab" aria-selected="true">📝 গল্প</button>
+        <button type="button" id="tplTabCode" role="tab" aria-selected="false">💻 কোড</button>
+        <button type="button" id="tplTabText" role="tab" aria-selected="false">🔤 অনুবাদ / সারাংশ</button>
+      </div>
+
+      <!-- Form 1: Story -->
+      <div id="tplFormStory" class="tpl-form" role="tabpanel">
+        <div class="field">
+          <label for="tplStoryGenre">গল্পের ধরন</label>
+          <select id="tplStoryGenre" class="tpl-field">
+            <option>রোমান্টিক</option>
+            <option>রহস্য</option>
+            <option>থ্রিলার</option>
+            <option>ভৌতিক</option>
+            <option>কল্পবিজ্ঞান</option>
+            <option>ফ্যান্টাসি</option>
+            <option>পারিবারিক</option>
+            <option>অ্যাকশন</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="tplStoryChars">চরিত্র</label>
+          <textarea id="tplStoryChars" class="tpl-field" rows="3" placeholder="চরিত্রের নাম ও সংক্ষিপ্ত পরিচয়"></textarea>
+        </div>
+        <div class="field">
+          <label for="tplStorySetting">জায়গা ও সময়</label>
+          <input type="text" id="tplStorySetting" class="tpl-field" autocomplete="off" placeholder="যেমন: গ্রামের নদীর ধারে, বর্ষাকাল">
+        </div>
+        <div class="field">
+          <label for="tplStoryPlot">কী ঘটবে</label>
+          <textarea id="tplStoryPlot" class="tpl-field" rows="4" placeholder="এই অংশে যা ঘটবে সংক্ষেপে লিখুন"></textarea>
+        </div>
+        <div class="field">
+          <label for="tplStoryLength">দৈর্ঘ্য</label>
+          <select id="tplStoryLength" class="tpl-field">
+            <option>ছোট (প্রায় ২০০ শব্দ)</option>
+            <option>মাঝারি (প্রায় ৫০০ শব্দ)</option>
+            <option>বড় (প্রায় ১০০০ শব্দ)</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <button type="button" id="tplResetStory" class="btn ghost">ফর্ম মুছুন</button>
+          <button type="button" id="tplUseStory" class="btn primary">লেখার বক্সে বসান</button>
+        </div>
+      </div>
+
+      <!-- Form 2: Code -->
+      <div id="tplFormCode" class="tpl-form" role="tabpanel" hidden>
+        <div class="field">
+          <label for="tplCodeLang">ভাষা</label>
+          <select id="tplCodeLang" class="tpl-field">
+            <option>Python</option>
+            <option>JavaScript</option>
+            <option>HTML / CSS</option>
+            <option>Java</option>
+            <option>C / C++</option>
+            <option>অন্য ভাষা</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="tplCodeTask">কী করতে চান</label>
+          <select id="tplCodeTask" class="tpl-field">
+            <option>নতুন কোড লেখা</option>
+            <option>ভুল খুঁজে ঠিক করা</option>
+            <option>কোড ব্যাখ্যা করা</option>
+            <option>কোড আরও ভালো করা</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="tplCodeDesc">বিবরণ</label>
+          <textarea id="tplCodeDesc" class="tpl-field" rows="3" placeholder="কোডটি কী কাজ করবে বা সমস্যা কী"></textarea>
+        </div>
+        <div class="field">
+          <label for="tplCodeSrc">আপনার কোড (থাকলে)</label>
+          <textarea id="tplCodeSrc" class="tpl-field mono" rows="6" spellcheck="false" autocapitalize="none" placeholder="এখানে কোড পেস্ট করুন"></textarea>
+        </div>
+        <div class="btn-row">
+          <button type="button" id="tplResetCode" class="btn ghost">ফর্ম মুছুন</button>
+          <button type="button" id="tplUseCode" class="btn primary">লেখার বক্সে বসান</button>
+        </div>
+      </div>
+
+      <!-- Form 3: Translate / summarize -->
+      <div id="tplFormText" class="tpl-form" role="tabpanel" hidden>
+        <div class="field">
+          <label for="tplTextTask">কাজ</label>
+          <select id="tplTextTask" class="tpl-field">
+            <option>বাংলা থেকে ইংরেজি অনুবাদ</option>
+            <option>ইংরেজি থেকে বাংলা অনুবাদ</option>
+            <option>সারাংশ লেখা</option>
+            <option>সহজ ভাষায় লেখা</option>
+            <option>ভুল সংশোধন</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="tplTextBody">আপনার লেখা</label>
+          <textarea id="tplTextBody" class="tpl-field" rows="7" placeholder="যে লেখার ওপর কাজ করাতে চান, এখানে পেস্ট করুন"></textarea>
+        </div>
+        <div class="field">
+          <label for="tplTextLevel">উত্তর কেমন হবে</label>
+          <select id="tplTextLevel" class="tpl-field">
+            <option>সংক্ষেপে</option>
+            <option>মাঝারি</option>
+            <option>বিস্তারিত</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <button type="button" id="tplResetText" class="btn ghost">ফর্ম মুছুন</button>
+          <button type="button" id="tplUseText" class="btn primary">লেখার বক্সে বসান</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Story bible -->
+<section id="biblePanel" class="panel" role="dialog" aria-modal="true" aria-labelledby="bibleTitle" aria-hidden="true">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="bibleTitle">স্টোরি বাইবেল</h2>
+      <button type="button" id="bibleClose" class="icon-btn" data-close-panel aria-label="বন্ধ করুন">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="field">
+        <label for="bibleText">পিন করা নোট</label>
+        <textarea id="bibleText" rows="12" placeholder="চরিত্র, জায়গা, নিয়ম, এ পর্যন্ত গল্পের সারাংশ — যা Qwen-কে সবসময় মনে রাখতে হবে, এখানে লিখে রাখুন।"></textarea>
+        <div class="counter"><span id="bibleCount">০</span> অক্ষর</div>
+      </div>
+      <label class="check-row" for="bibleEnabled">
+        <input type="checkbox" id="bibleEnabled" checked>
+        <span>প্রতিটি বার্তার সাথে এই নোট পাঠাও</span>
+      </label>
+      <div class="hint">নোট বড় হলে কনটেক্সটের জায়গা বেশি খরচ হবে। তাই সংক্ষেপে লিখুন।</div>
+    </div>
+    <div class="sheet-foot">
+      <button type="button" id="bibleClear" class="btn danger">মুছুন</button>
+      <button type="button" id="bibleSave" class="btn primary">সেভ করুন</button>
+    </div>
+  </div>
+</section>
+
+<!-- History -->
+<section id="historyPanel" class="panel" role="dialog" aria-modal="true" aria-labelledby="historyTitle" aria-hidden="true">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="historyTitle">ইতিহাস</h2>
+      <button type="button" id="historyClose" class="icon-btn" data-close-panel aria-label="বন্ধ করুন">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="hist-tools">
+        <button type="button" id="newChatBtn" class="btn primary block">＋ নতুন চ্যাট</button>
+        <input type="search" id="histSearch" placeholder="পুরোনো চ্যাটে খুঁজুন…" autocomplete="off" aria-label="চ্যাট খুঁজুন">
+      </div>
+      <div id="histList" class="hist-list"></div>
+      <p id="histEmpty" class="empty-note">এখনো কোনো সেভ করা চ্যাট নেই।</p>
+
+      <div class="hist-actions">
+        <button type="button" id="histExport" class="btn">ব্যাকআপ নিন</button>
+        <button type="button" id="histImportBtn" class="btn">ব্যাকআপ ফেরান</button>
+        <button type="button" id="histClear" class="btn danger">সব ইতিহাস মুছুন</button>
+      </div>
+      <input type="file" id="histImportFile" accept="application/json,.json" hidden>
+      <div class="hint">ব্যাকআপ ফাইলে চ্যাট, স্টোরি বাইবেল ও টেমপ্লেট থাকবে। টোকেন ও পিন থাকবে না।</div>
+    </div>
+  </div>
+</section>
+
+<!-- Confirm dialog -->
+<div id="confirmBox" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirmText">
+  <div class="modal-card">
+    <p id="confirmText"></p>
+    <div class="btn-row">
+      <button type="button" id="confirmNo" class="btn">না</button>
+      <button type="button" id="confirmYes" class="btn primary">হ্যাঁ</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+
+/* =========================================================
+   JS PART A — storage, PIN lock, settings, status polling,
+   panels, toasts, templates state, small UI helpers.
+   ========================================================= */
+
+/* ---------- Constants ---------- */
+const LS_PREFIX = 'qcs_';
+const DEFAULT_SETTINGS = {
+  address: '',
+  token: '',
+  model: 'qwen4-35b-a3b-compact',
+  notebook: '',
+  maxTokens: 1024,
+  fontSize: 17
+};
+const POLL_MS = 15000;               // status polling interval
+const HEALTH_TIMEOUT_MS = 5000;      // per-request timeout for health checks
+const AUTOLOCK_MS = 5 * 60 * 1000;   // re-lock after being in background this long
+const SESSION_MAX_MS = 12 * 60 * 60 * 1000; // free Colab sessions end around 12h
+const PIN_MIN = 4;
+const PIN_MAX = 8;
+const PIN_MAX_FAILS = 5;
+const PIN_LOCKOUT_SEC = 30;
+
+/* ---------- DOM helpers ---------- */
+const $ = (id) => document.getElementById(id);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* ---------- Bengali digit helpers ---------- */
+const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+/** Convert any ASCII digits in a value to Bengali digits. */
+function bn(value) {
+  return String(value).replace(/\d/g, (d) => BN_DIGITS[+d]);
+}
+/** Format a number with thousands separators in Bengali digits. */
+function bnNum(n) {
+  return bn(Number(n || 0).toLocaleString('en-US'));
+}
+
+/* ---------- Storage helpers (all keys prefixed qcs_) ---------- */
+const store = {
+  get(key, fallback) {
+    try {
+      const raw = localStorage.getItem(LS_PREFIX + key);
+      return raw === null ? fallback : JSON.parse(raw);
+    } catch (e) {
+      return fallback;
+    }
+  },
+  set(key, value) {
+    try {
+      localStorage.setItem(LS_PREFIX + key, JSON.stringify(value));
+      return true;
+    } catch (e) {
+      return false; // quota exceeded or storage blocked
+    }
+  },
+  remove(key) {
+    try { localStorage.removeItem(LS_PREFIX + key); } catch (e) { /* ignore */ }
+  },
+  clearAll() {
+    try {
+      const doomed = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf(LS_PREFIX) === 0) doomed.push(k);
+      }
+      doomed.forEach((k) => localStorage.removeItem(k));
+    } catch (e) { /* ignore */ }
+  }
+};
+
+/* ---------- URL helpers ---------- */
+/** Make a user-typed URL safe: trim, add scheme if missing. Empty stays empty. */
+function normalizeUrl(raw) {
+  let u = String(raw || '').trim();
+  if (!u) return '';
+  if (!/^https?:\/\//i.test(u)) {
+    const local = /^(localhost|127\.|192\.168\.|10\.|0\.0\.0\.0)/i.test(u);
+    u = (local ? 'http://' : 'https://') + u;
+  }
+  return u;
+}
+/** Backend address: normalized, without trailing slash and without /v1... suffix. */
+function normalizeAddress(raw) {
+  let a = normalizeUrl(raw);
+  if (!a) return '';
+  a = a.replace(/\/v1(\/.*)?$/i, '');
+  return a.replace(/\/+$/, '');
+}
+function isValidUrl(u) {
+  try {
+    const x = new URL(u);
+    return x.protocol === 'http:' || x.protocol === 'https:';
+  } catch (e) {
+    return false;
+  }
+}
+
+/* ---------- Settings ---------- */
+function sanitizeSettings(s) {
+  const out = Object.assign({}, DEFAULT_SETTINGS, s && typeof s === 'object' ? s : {});
+  out.address = normalizeAddress(out.address);
+  out.token = String(out.token || '').trim();
+  out.model = String(out.model || '').trim() || DEFAULT_SETTINGS.model;
+  out.notebook = normalizeUrl(out.notebook);
+  out.maxTokens = clamp(parseInt(out.maxTokens, 10) || DEFAULT_SETTINGS.maxTokens, 64, 8192);
+  out.fontSize = clamp(parseInt(out.fontSize, 10) || DEFAULT_SETTINGS.fontSize, 14, 24);
+  return out;
+}
+function loadSettings() {
+  return sanitizeSettings(store.get('settings', {}));
+}
+let settings = loadSettings();
+
+/** Merge a patch into settings, persist, and re-apply. Returns false if storage failed. */
+function saveSettings(patch) {
+  settings = sanitizeSettings(Object.assign({}, settings, patch));
+  const ok = store.set('settings', settings);
+  applyFontSize();
+  return ok;
+}
+function applyFontSize(size) {
+  const px = clamp(parseInt(size, 10) || settings.fontSize, 14, 24);
+  document.documentElement.style.setProperty('--fs', px + 'px');
+}
+/** Full backend URL for a path like "/v1/chat/completions". */
+function apiUrl(path) {
+  return settings.address + path;
+}
+/** Request headers for backend calls (adds Bearer token when set). */
+function apiHeaders(json) {
+  const h = {};
+  if (json) h['Content-Type'] = 'application/json';
+  if (settings.token) h['Authorization'] = 'Bearer ' + settings.token;
+  return h;
+}
+
+/* ---------- Other stored data: history, bible, templates ---------- */
+function getHistory() {
+  const h = store.get('history', []);
+  return Array.isArray(h) ? h : [];
+}
+function saveHistory(list) {
+  const ok = store.set('history', Array.isArray(list) ? list : []);
+  if (!ok) showToast('জায়গা ভরে গেছে, ইতিহাস সেভ হয়নি। পুরোনো চ্যাট মুছুন।', 'error', 4000);
+  return ok;
+}
+function getBible() {
+  const b = store.get('bible', null);
+  return {
+    text: b && typeof b.text === 'string' ? b.text : '',
+    enabled: b && typeof b.enabled === 'boolean' ? b.enabled : true
+  };
+}
+function saveBible(bible) {
+  return store.set('bible', { text: String(bible.text || ''), enabled: !!bible.enabled });
+}
+function getTemplatesState() {
+  const t = store.get('templates', null);
+  return {
+    active: t && ['story', 'code', 'text'].indexOf(t.active) >= 0 ? t.active : 'story',
+    values: t && t.values && typeof t.values === 'object' ? t.values : {}
+  };
+}
+function saveTemplatesState(state) {
+  return store.set('templates', state);
+}
+
+/* ---------- Toast ---------- */
+let toastTimer = null;
+/** showToast(message, kind?, ms?) — kind: 'info' | 'ok' | 'error'. */
+function showToast(message, kind, ms) {
+  if (typeof kind === 'number') { ms = kind; kind = 'info'; }
+  const el = $('toast');
+  el.textContent = message;
+  el.className = 'toast show ' + (kind || 'info');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.classList.remove('show'); }, ms || 2800);
+}
+
+/* ---------- Confirm dialog (Promise based) ---------- */
+let confirmResolve = null;
+function askConfirm(message, yesLabel, noLabel) {
+  return new Promise((resolve) => {
+    if (confirmResolve) confirmResolve(false);
+    confirmResolve = resolve;
+    $('confirmText').textContent = message;
+    $('confirmYes').textContent = yesLabel || 'হ্যাঁ';
+    $('confirmNo').textContent = noLabel || 'না';
+    $('confirmBox').classList.add('open');
+  });
+}
+function settleConfirm(answer) {
+  $('confirmBox').classList.remove('open');
+  const r = confirmResolve;
+  confirmResolve = null;
+  if (r) r(answer);
+}
+
+/* ---------- Panels (bottom sheets, Android back button aware) ---------- */
+let activePanel = null;
+const panelOpenHooks = {};
+const panelCloseHooks = {};
+
+function panelId(name) {
+  return /Panel$/.test(name) ? name : name + 'Panel';
+}
+/** Register a callback that runs whenever the panel opens. */
+function onPanelOpen(name, fn) {
+  const id = panelId(name);
+  (panelOpenHooks[id] = panelOpenHooks[id] || []).push(fn);
+}
+/** Register a callback that runs whenever the panel closes. */
+function onPanelClose(name, fn) {
+  const id = panelId(name);
+  (panelCloseHooks[id] = panelCloseHooks[id] || []).push(fn);
+}
+function runHooks(map, id) {
+  (map[id] || []).forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
+}
+function hidePanelEl(id) {
+  const el = $(id);
+  if (!el) return;
+  el.classList.remove('open');
+  el.setAttribute('aria-hidden', 'true');
+  runHooks(panelCloseHooks, id);
+}
+function openPanel(name) {
+  const id = panelId(name);
+  const el = $(id);
+  if (!el || activePanel === id) return;
+  if (activePanel) {
+    hidePanelEl(activePanel);
+    try { history.replaceState({ qcsPanel: id }, ''); } catch (e) { /* ignore */ }
+  } else {
+    try { history.pushState({ qcsPanel: id }, ''); } catch (e) { /* ignore */ }
+  }
+  activePanel = id;
+  el.classList.add('open');
+  el.setAttribute('aria-hidden', 'false');
+  $('panelBackdrop').classList.add('open');
+  const body = el.querySelector('.sheet-body');
+  if (body) body.scrollTop = 0;
+  runHooks(panelOpenHooks, id);
+}
+function finishPanelClose() {
+  if (!activePanel) return;
+  hidePanelEl(activePanel);
+  activePanel = null;
+  $('panelBackdrop').classList.remove('open');
+}
+function closePanel() {
+  if (!activePanel) return;
+  const st = history.state;
+  finishPanelClose();
+  // Remove the history entry we pushed so the back button stays in sync
+  if (st && st.qcsPanel) { try { history.back(); } catch (e) { /* ignore */ } }
+}
+function closeAllPanels() {
+  closePanel();
+}
+function wirePanels() {
+  const map = {
+    btnTemplates: 'templates',
+    btnBible: 'bible',
+    btnHistory: 'history',
+    btnSettings: 'settings'
+  };
+  Object.keys(map).forEach((btnId) => {
+    $(btnId).addEventListener('click', () => openPanel(map[btnId]));
+  });
+  $$('[data-close-panel]').forEach((b) => b.addEventListener('click', closePanel));
+  $('panelBackdrop').addEventListener('click', closePanel);
+  // Android back button closes the open panel
+  window.addEventListener('popstate', () => { if (activePanel) finishPanelClose(); });
+
+  // Confirm dialog buttons
+  $('confirmYes').addEventListener('click', () => settleConfirm(true));
+  $('confirmNo').addEventListener('click', () => settleConfirm(false));
+  $('confirmBox').addEventListener('click', (e) => { if (e.target === $('confirmBox')) settleConfirm(false); });
+
+  // Escape key (hardware keyboards)
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (confirmResolve) settleConfirm(false);
+    else if (activePanel) closePanel();
+  });
+}
+
+/* ---------- PIN hashing ---------- */
+/** cyrb53: small, fast, well-distributed 53-bit string hash. */
+function cyrb53(str, seed) {
+  let h1 = 0xdeadbeef ^ (seed || 0);
+  let h2 = 0x41c6ce57 ^ (seed || 0);
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507);
+  h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507);
+  h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+/** Salted, iterated hash of a PIN. Not military-grade, just enough to avoid plain storage. */
+function hashPin(pin) {
+  let h = cyrb53('qcs-salt-v1:' + pin, 7);
+  for (let i = 0; i < 400; i++) h = cyrb53(h + ':' + pin + ':' + i, i);
+  return h.toString(36);
+}
+function pinMatchesStored(pin) {
+  const stored = store.get('pinHash', null);
+  return !!stored && hashPin(pin) === stored;
+}
+
+/* ---------- PIN lock logic ---------- */
+const pin = {
+  mode: store.get('pinHash', null) ? 'verify' : 'setup', // 'setup' | 'confirm' | 'verify'
+  buf: '',
+  first: '',
+  unlocked: false,
+  started: false,
+  ticker: null
+};
+const unlockHooks = [];
+/** Run fn once the app is unlocked for the first time (immediately if already so). */
+function afterUnlock(fn) {
+  if (pin.started) fn(); else unlockHooks.push(fn);
+}
+function pinLockLeft() {
+  const f = store.get('pinFail', null);
+  if (!f || !f.until) return 0;
+  return Math.max(0, Math.ceil((f.until - Date.now()) / 1000));
+}
+function setPinMsg(text, isErr) {
+  const el = $('pinMsg');
+  el.textContent = text || '';
+  el.classList.toggle('err', !!isErr);
+}
+function shakePin() {
+  const d = $('pinDots');
+  d.classList.remove('shake');
+  void d.offsetWidth; // restart animation
+  d.classList.add('shake');
+  try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* ignore */ }
+}
+function renderPin() {
+  const titles = {
+    setup: ['নতুন পিন সেট করুন', PIN_MIN + ' থেকে ' + PIN_MAX + ' সংখ্যার একটি পিন দিন'],
+    confirm: ['পিন আবার দিন', 'নিশ্চিত করতে একই পিন আবার লিখুন'],
+    verify: ['পিন দিন', 'চ্যাট খুলতে আপনার পিন লিখুন']
+  };
+  const t = titles[pin.mode];
+  $('pinTitle').textContent = t[0];
+  $('pinHint').textContent = bn(t[1]);
+  const dots = $('pinDots');
+  dots.textContent = '';
+  for (let i = 0; i < pin.buf.length; i++) {
+    const s = document.createElement('span');
+    s.className = 'pin-dot';
+    dots.appendChild(s);
+  }
+  $('pinReset').hidden = pin.mode !== 'verify';
+}
+function pinTick() {
+  const left = pinLockLeft();
+  if (left > 0) {
+    setPinMsg('অনেকবার ভুল হয়েছে। ' + bn(left) + ' সেকেন্ড অপেক্ষা করুন।', true);
+  } else {
+    clearInterval(pin.ticker);
+    pin.ticker = null;
+    store.remove('pinFail');
+    setPinMsg('');
+  }
+}
+function startPinTicker() {
+  if (pin.ticker) return;
+  pinTick();
+  pin.ticker = setInterval(pinTick, 500);
+}
+function pinPress(d) {
+  if (pinLockLeft() > 0) { startPinTicker(); shakePin(); return; }
+  if (pin.buf.length >= PIN_MAX) return;
+  pin.buf += d;
+  setPinMsg('');
+  renderPin();
+}
+function pinBack() {
+  if (!pin.buf) return;
+  pin.buf = pin.buf.slice(0, -1);
+  renderPin();
+}
+function pinSubmit() {
+  if (pinLockLeft() > 0) { startPinTicker(); shakePin(); return; }
+  const b = pin.buf;
+  if (b.length < PIN_MIN) {
+    setPinMsg('কমপক্ষে ' + bn(PIN_MIN) + ' সংখ্যা দিন', true);
+    shakePin();
+    return;
+  }
+  if (pin.mode === 'verify') {
+    if (pinMatchesStored(b)) {
+      store.remove('pinFail');
+      unlockApp();
+    } else {
+      const f = store.get('pinFail', { count: 0, until: 0 });
+      f.count = (f.count || 0) + 1;
+      pin.buf = '';
+      if (f.count >= PIN_MAX_FAILS) {
+        f.count = 0;
+        f.until = Date.now() + PIN_LOCKOUT_SEC * 1000;
+        store.set('pinFail', f);
+        startPinTicker();
+      } else {
+        store.set('pinFail', f);
+        setPinMsg('ভুল পিন, আবার চেষ্টা করুন', true);
+      }
+      renderPin();
+      shakePin();
+    }
+  } else if (pin.mode === 'setup') {
+    pin.first = b;
+    pin.buf = '';
+    pin.mode = 'confirm';
+    setPinMsg('');
+    renderPin();
+  } else if (pin.mode === 'confirm') {
+    if (b === pin.first) {
+      if (store.set('pinHash', hashPin(b))) {
+        showToast('পিন সেট হয়েছে', 'ok');
+        unlockApp();
+      } else {
+        setPinMsg('পিন সেভ করা যায়নি, আবার চেষ্টা করুন', true);
+        pin.mode = 'setup'; pin.first = ''; pin.buf = '';
+        renderPin();
+        shakePin();
+      }
+    } else {
+      pin.mode = 'setup'; pin.first = ''; pin.buf = '';
+      renderPin();
+      setPinMsg('দুটি পিন মেলেনি, আবার শুরু করুন', true);
+      shakePin();
+    }
+  }
+}
+async function pinForgot() {
+  const yes = await askConfirm('পিন ভুলে গেলে সব সেভ করা তথ্য (চ্যাট, সেটিংস, নোট) মুছে যাবে। চালিয়ে যাবেন?', 'হ্যাঁ, সব মুছুন', 'না');
+  if (!yes) return;
+  store.clearAll();
+  settings = loadSettings();
+  applyFontSize();
+  pin.mode = 'setup'; pin.buf = ''; pin.first = '';
+  renderPin();
+  setPinMsg('সব তথ্য মুছে গেছে। নতুন পিন দিন।');
+}
+function unlockApp() {
+  pin.unlocked = true;
+  pin.buf = '';
+  setPinMsg('');
+  document.body.classList.remove('locked');
+  if (!pin.started) {
+    pin.started = true;
+    unlockHooks.splice(0).forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
+    checkStatus(false);
+    if (!settings.address) showToast('আগে সেটিংসে ব্যাকএন্ড ঠিকানা বসান', 4000);
+  } else {
+    checkStatus(true);
+  }
+  startPolling();
+}
+function lockApp() {
+  if (!store.get('pinHash', null)) return; // nothing to lock with yet
+  pin.unlocked = false;
+  pin.mode = 'verify';
+  pin.buf = '';
+  pin.first = '';
+  closeAllPanels();
+  if (confirmResolve) settleConfirm(false);
+  try { if (document.activeElement) document.activeElement.blur(); } catch (e) { /* ignore */ }
+  document.body.classList.add('locked');
+  renderPin();
+  if (pinLockLeft() > 0) startPinTicker();
+}
+function wirePin() {
+  for (let i = 0; i <= 9; i++) {
+    $('pinKey' + i).addEventListener('click', () => pinPress(String(i)));
+  }
+  $('pinBackspace').addEventListener('click', pinBack);
+  $('pinSubmit').addEventListener('click', pinSubmit);
+  $('pinReset').addEventListener('click', pinForgot);
+  // Hardware keyboard support while locked
+  document.addEventListener('keydown', (e) => {
+    if (!document.body.classList.contains('locked') || confirmResolve) return;
+    if (/^[0-9]$/.test(e.key)) pinPress(e.key);
+    else if (e.key === 'Backspace') pinBack();
+    else if (e.key === 'Enter') pinSubmit();
+  });
+  // Auto-lock after being away; re-check status on return
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      hiddenAt = Date.now();
+    } else {
+      if (pin.unlocked && hiddenAt && Date.now() - hiddenAt > AUTOLOCK_MS) lockApp();
+      else if (pin.unlocked) checkStatus(true);
+      hiddenAt = 0;
+    }
+  });
+  renderPin();
+  if (pinLockLeft() > 0) startPinTicker();
+}
+
+/* ---------- Backend ping (health, fallback models) ---------- */
+async function fetchWithTimeout(url, opts, ms) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, Object.assign({}, opts, { signal: ctrl.signal, cache: 'no-store' }));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+/**
+ * Try GET /health, then GET /v1/models. Resolves to
+ * { ok, via, authFailed, reason }. Never throws.
+ */
+async function pingBackend(address, token) {
+  if (!address) return { ok: false, via: null, authFailed: false, reason: 'no-address' };
+  const headers = {};
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  let authFailed = false;
+  const paths = ['/health', '/v1/models'];
+  for (let i = 0; i < paths.length; i++) {
+    try {
+      const r = await fetchWithTimeout(address + paths[i], { method: 'GET', headers: headers, mode: 'cors' }, HEALTH_TIMEOUT_MS);
+      if (r.ok) return { ok: true, via: paths[i], authFailed: false, reason: '' };
+      if (r.status === 401 || r.status === 403) authFailed = true;
+    } catch (e) { /* network error or timeout: try next path */ }
+  }
+  return { ok: false, via: null, authFailed: authFailed, reason: authFailed ? 'auth' : 'unreachable' };
+}
+
+/* ---------- Status pill, polling and session clock ---------- */
+const STATUS_LABEL = { online: 'Online', offline: 'Offline', checking: 'চেক হচ্ছে…' };
+let status = 'checking';
+let sessionStart = null;
+let checkInFlight = false;
+let failStreak = 0;
+let pollTimer = null;
+let clockTimer = null;
+let backendBusy = false; // set true by the chat code while a reply is generating
+
+/** Chat code calls this so a busy (single-threaded) Colab server is not marked Offline. */
+function setBackendBusy(flag) {
+  backendBusy = !!flag;
+}
+function setStatus(next) {
+  status = next;
+  const pill = $('statusPill');
+  pill.className = 'pill ' + next;
+  $('statusText').textContent = STATUS_LABEL[next];
+  if (next === 'online') {
+    if (!sessionStart) {
+      let saved = store.get('sessionStart', null);
+      if (typeof saved !== 'number' || Date.now() - saved > SESSION_MAX_MS || saved > Date.now()) saved = Date.now();
+      sessionStart = saved;
+      store.set('sessionStart', sessionStart);
+    }
+    startClock();
+  } else if (next === 'offline') {
+    sessionStart = null;
+    store.remove('sessionStart');
+    stopClock();
+  }
+  updateClock();
+}
+function startClock() {
+  if (clockTimer) return;
+  clockTimer = setInterval(updateClock, 1000);
+}
+function stopClock() {
+  clearInterval(clockTimer);
+  clockTimer = null;
+}
+function updateClock() {
+  const el = $('sessionClock');
+  if (!sessionStart) {
+    el.textContent = status === 'offline' ? 'সেশন বন্ধ' : 'সেশন —';
+    return;
+  }
+  const total = Math.max(0, Math.floor((Date.now() - sessionStart) / 1000));
+  const p2 = (n) => String(n).padStart(2, '0');
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  el.textContent = 'সেশন ' + bn(p2(h) + ':' + p2(m) + ':' + p2(s));
+}
+/**
+ * Check the backend. silent=true keeps the current pill during the request
+ * (used by background polling), silent=false shows "checking".
+ * Returns the ping result, or null when skipped.
+ */
+async function checkStatus(silent) {
+  if (checkInFlight) return null;
+  if (backendBusy && silent) return null;
+  if (!settings.address) {
+    failStreak = 0;
+    setStatus('offline');
+    $('statusPill').title = 'ব্যাকএন্ড ঠিকানা দেওয়া নেই';
+    return { ok: false, via: null, authFailed: false, reason: 'no-address' };
+  }
+  const addr = settings.address;
+  const tok = settings.token;
+  checkInFlight = true;
+  if (!silent || status === 'checking') setStatus('checking');
+  let r;
+  try {
+    r = await pingBackend(addr, tok);
+  } finally {
+    checkInFlight = false;
+  }
+  // Settings changed while we waited: result is stale, check again
+  if (addr !== settings.address || tok !== settings.token) { checkStatus(false); return null; }
+  if (r.ok) {
+    failStreak = 0;
+    setStatus('online');
+    $('statusPill').title = 'সংযুক্ত — আবার চেক করতে ট্যাপ করুন';
+  } else {
+    // Require two failed background polls before flipping Online -> Offline
+    if (silent && status === 'online' && ++failStreak < 2) {
+      setTimeout(() => checkStatus(true), 3000);
+      return r;
+    }
+    setStatus('offline');
+    $('statusPill').title = r.authFailed ? 'টোকেন ভুল হতে পারে' : 'সংযোগ নেই — আবার চেক করতে ট্যাপ করুন';
+  }
+  return r;
+}
+function startPolling() {
+  if (pollTimer) return;
+  pollTimer = setInterval(() => {
+    if (!document.hidden && pin.unlocked) checkStatus(true);
+  }, POLL_MS);
+}
+function wireStatus() {
+  $('statusPill').addEventListener('click', async () => {
+    if (backendBusy) { showToast('উত্তর তৈরি হচ্ছে, একটু অপেক্ষা করুন'); return; }
+    const r = await checkStatus(false);
+    if (!r) return;
+    if (r.ok) showToast('Online — সংযোগ ঠিক আছে', 'ok');
+    else if (r.reason === 'no-address') showToast('সেটিংসে ব্যাকএন্ড ঠিকানা বসান', 'error');
+    else if (r.authFailed) showToast('সার্ভার পাওয়া গেছে, কিন্তু টোকেন ভুল', 'error', 3500);
+    else showToast('Offline — Colab চালু আছে কিনা দেখুন', 'error', 3500);
+  });
+  window.addEventListener('online', () => { if (pin.unlocked) checkStatus(false); });
+  window.addEventListener('offline', () => { failStreak = 0; setStatus('offline'); });
+}
+
+/* ---------- Context meter ---------- */
+/** Update the meter: used and max are token counts. */
+function setContextMeter(used, max) {
+  const pct = max > 0 ? clamp(Math.round((used / max) * 100), 0, 100) : 0;
+  $('ctxFill').style.width = pct + '%';
+  const meter = $('ctxMeter');
+  meter.classList.toggle('warn', pct >= 70 && pct < 90);
+  meter.classList.toggle('danger', pct >= 90);
+  meter.setAttribute('aria-valuenow', String(pct));
+  $('ctxLabel').textContent = max > 0 ? 'কনটেক্সট ' + bnNum(used) + '/' + bnNum(max) : 'কনটেক্সট';
+  $('ctxPct').textContent = bn(pct) + '%';
+}
+
+/* ---------- Composer auto-grow ---------- */
+function autosizeInput() {
+  const el = $('input');
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 2 + 'px'; // CSS max-height clamps this
+}
+function wireComposer() {
+  $('input').addEventListener('input', autosizeInput);
+  autosizeInput();
+}
+
+/* ---------- Settings screen wiring ---------- */
+function updateFontPreview() {
+  const v = clamp(parseInt($('setFontSize').value, 10) || 17, 14, 24);
+  $('fontSizeVal').textContent = bn(v);
+  applyFontSize(v); // live preview; reverted on close if not saved
+}
+function fillSettingsForm() {
+  $('setAddress').value = settings.address;
+  $('setToken').value = settings.token;
+  $('setToken').type = 'password';
+  $('tokenToggle').textContent = 'দেখান';
+  $('setModel').value = settings.model;
+  $('setNotebook').value = settings.notebook;
+  $('setMaxTokens').value = settings.maxTokens;
+  $('setFontSize').value = settings.fontSize;
+  $('fontSizeVal').textContent = bn(settings.fontSize);
+  ['pinOld', 'pinNew', 'pinNew2'].forEach((id) => { $(id).value = ''; });
+}
+function onSettingsSave() {
+  const address = normalizeAddress($('setAddress').value);
+  const notebook = normalizeUrl($('setNotebook').value);
+  if (address && !isValidUrl(address)) {
+    showToast('ব্যাকএন্ড ঠিকানাটি সঠিক নয়', 'error');
+    return;
+  }
+  if (notebook && !isValidUrl(notebook)) {
+    showToast('নোটবুকের লিংকটি সঠিক নয়', 'error');
+    return;
+  }
+  const mt = parseInt($('setMaxTokens').value, 10);
+  if (!mt || mt < 64 || mt > 8192) {
+    showToast('উত্তরের দৈর্ঘ্য ' + bn(64) + ' থেকে ' + bn(8192) + ' এর মধ্যে দিন', 'error', 3500);
+    return;
+  }
+  const ok = saveSettings({
+    address: address,
+    token: $('setToken').value,
+    model: $('setModel').value,
+    notebook: notebook,
+    maxTokens: mt,
+    fontSize: parseInt($('setFontSize').value, 10)
+  });
+  if (!ok) {
+    showToast('সেভ করা যায়নি, ব্রাউজারের জায়গা ভরে গেছে', 'error', 3500);
+    return;
+  }
+  showToast('সেটিংস সেভ হয়েছে', 'ok');
+  closePanel();
+  checkStatus(false);
+}
+async function onSettingsTest() {
+  const address = normalizeAddress($('setAddress').value);
+  const token = $('setToken').value.trim();
+  if (!address || !isValidUrl(address)) {
+    showToast('আগে সঠিক ব্যাকএন্ড ঠিকানা দিন', 'error');
+    return;
+  }
+  const btn = $('settingsTest');
+  btn.disabled = true;
+  btn.textContent = 'পরীক্ষা চলছে…';
+  const r = await pingBackend(address, token);
+  btn.disabled = false;
+  btn.textContent = 'সংযোগ পরীক্ষা করুন';
+  if (r.ok) showToast('Online — সংযোগ ঠিক আছে ✓', 'ok');
+  else if (r.authFailed) showToast('সার্ভার পাওয়া গেছে, কিন্তু টোকেন ভুল', 'error', 3500);
+  else showToast('সংযোগ হয়নি। ঠিকানা ঠিক আছে কিনা আর Colab চালু আছে কিনা দেখুন।', 'error', 4200);
+}
+function onPinChange() {
+  const oldP = $('pinOld').value.trim();
+  const newP = $('pinNew').value.trim();
+  const newP2 = $('pinNew2').value.trim();
+  const valid = (p) => /^[0-9]+$/.test(p) && p.length >= PIN_MIN && p.length <= PIN_MAX;
+  if (!pinMatchesStored(oldP)) { showToast('বর্তমান পিন ভুল', 'error'); return; }
+  if (!valid(newP)) { showToast('নতুন পিন ' + bn(PIN_MIN) + ' থেকে ' + bn(PIN_MAX) + ' সংখ্যার হতে হবে', 'error', 3500); return; }
+  if (newP !== newP2) { showToast('দুটি নতুন পিন মেলেনি', 'error'); return; }
+  if (!store.set('pinHash', hashPin(newP))) { showToast('পিন সেভ করা যায়নি', 'error'); return; }
+  ['pinOld', 'pinNew', 'pinNew2'].forEach((id) => { $(id).value = ''; });
+  showToast('পিন বদলে গেছে', 'ok');
+}
+function wireSettings() {
+  onPanelOpen('settings', fillSettingsForm);
+  onPanelClose('settings', () => applyFontSize()); // drop unsaved font preview
+  $('setFontSize').addEventListener('input', updateFontPreview);
+  $('tokenToggle').addEventListener('click', () => {
+    const t = $('setToken');
+    const show = t.type === 'password';
+    t.type = show ? 'text' : 'password';
+    $('tokenToggle').textContent = show ? 'লুকান' : 'দেখান';
+  });
+  $('settingsSave').addEventListener('click', onSettingsSave);
+  $('settingsTest').addEventListener('click', onSettingsTest);
+  $('pinChangeBtn').addEventListener('click', onPinChange);
+}
+
+/* ---------- Templates: tab switching and form state persistence ---------- */
+const TPL_KEYS = ['story', 'code', 'text'];
+let tplState = getTemplatesState();
+
+function showTemplateTab(key) {
+  if (TPL_KEYS.indexOf(key) < 0) key = 'story';
+  TPL_KEYS.forEach((k) => {
+    const tab = $('tplTab' + cap(k));
+    const on = k === key;
+    tab.classList.toggle('active', on);
+    tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    $('tplForm' + cap(k)).hidden = !on;
+  });
+  tplState.active = key;
+  saveTemplatesState(tplState);
+}
+function restoreTemplateFields() {
+  $$('#templatesPanel .tpl-field').forEach((el) => {
+    const v = tplState.values[el.id];
+    if (typeof v === 'string') el.value = v;
+  });
+}
+function resetTemplateForm(key) {
+  $$('#tplForm' + cap(key) + ' .tpl-field').forEach((el) => {
+    if (el.tagName === 'SELECT') el.selectedIndex = 0;
+    else el.value = '';
+    delete tplState.values[el.id];
+  });
+  saveTemplatesState(tplState);
+  showToast('ফর্ম খালি করা হয়েছে');
+}
+function initTemplates() {
+  restoreTemplateFields();
+  TPL_KEYS.forEach((k) => {
+    $('tplTab' + cap(k)).addEventListener('click', () => showTemplateTab(k));
+    $('tplReset' + cap(k)).addEventListener('click', () => resetTemplateForm(k));
+  });
+  // Persist every field as the user types
+  $('templatesPanel').addEventListener('input', (e) => {
+    const el = e.target;
+    if (el && el.classList && el.classList.contains('tpl-field')) {
+      tplState.values[el.id] = el.value;
+      saveTemplatesState(tplState);
+    }
+  });
+  showTemplateTab(tplState.active);
+}
+
+/* ---------- Part A bootstrap ---------- */
+applyFontSize();
+wirePanels();
+wirePin();
+wireSettings();
+wireStatus();
+wireComposer();
+initTemplates();
+setStatus('checking');
+// === PART 2: chat engine, history, templates, bible, boot ===
+(function () {
+  'use strict';
+
+  /* ------------------------------------------------------------------
+   * Constants and module state (all local to this IIFE so nothing
+   * collides with names declared in Part 1)
+   * ------------------------------------------------------------------ */
+  var CTX_MAX = 4096;            // model context window used for the meter
+  var FIRST_BYTE_MS = 120000;    // max wait for the first streamed byte
+  var IDLE_MS = 60000;           // max silence between streamed chunks
+  var TOTAL_MS = 240000;         // max time for a non-streamed request
+  var STOP_MARKERS = ['<|im_end|>', '<|im_start|>', '<|endoftext|>'];
+  var CONTINUE_PROMPT = 'আগের উত্তরটি যেখানে শেষ হয়েছে ঠিক সেখান থেকেই চালিয়ে যাও। আগের অংশ আবার লিখো না, কোনো ভূমিকা বা মন্তব্য ছাড়া শুধু বাকি অংশ লেখো।';
+
+  var chatEl, emptyEl, inputEl, sendEl, stopEl;
+  var busy = false;              // true while a request is running
+  var controller = null;         // AbortController of the running request
+  var chatEpoch = 0;             // bumped when chat is cleared/imported, so late replies are dropped
+  var warned90 = false;          // context warning shown flag
+  var meterTimer = null;
+
+  /* ------------------------------------------------------------------
+   * Small utilities
+   * ------------------------------------------------------------------ */
+
+  // Escape text for safe innerHTML use
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  // Convert any digits in a string to Bengali digits
+  function bd(v) {
+    return String(v).replace(/\d/g, function (d) { return '০১২৩৪৫৬৭৮৯'.charAt(d); });
+  }
+
+  // Bengali number using Part 1's bn() when available
+  function num(n) {
+    try {
+      if (typeof bn === 'function') {
+        var r = bn(n);
+        if (typeof r === 'string' && r) return r;
+      }
+    } catch (e) { /* fall through */ }
+    return bd(n);
+  }
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function fmtTime(ts) {
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return '';
+    return bd(pad2(d.getHours()) + ':' + pad2(d.getMinutes()));
+  }
+
+  function fmtDateTime(ts) {
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return '';
+    return bd(pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear() +
+      ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()));
+  }
+
+  // Safe toast wrapper
+  function toast(msg, type, ms) {
+    try { showToast(msg, type || 'info', ms || 3500); }
+    catch (e) { try { console.log(msg); } catch (_) { /* ignore */ } }
+  }
+
+  // Safe confirm wrapper
+  function confirmAsk(text) {
+    if (typeof askConfirm === 'function') return askConfirm(text);
+    return Promise.resolve(window.confirm(text));
+  }
+
+  function safeClosePanel() {
+    try {
+      if (typeof closePanel === 'function') closePanel();
+      else if (typeof closeAllPanels === 'function') closeAllPanels();
+    } catch (e) { /* ignore */ }
+  }
+
+  function on(el, ev, fn) { if (el) el.addEventListener(ev, fn); }
+
+  // Trigger a file download from a string
+  function downloadFile(name, content, mime) {
+    try {
+      var blob = new Blob([content], { type: (mime || 'text/plain') + ';charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    } catch (e) {
+      toast('ফাইল সংরক্ষণ করা যায়নি।', 'error');
+    }
+  }
+
+  // Clipboard copy with fallback; resolves to true/false
+  function fallbackCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none;';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, ta.value.length);
+      var ok = document.execCommand('copy');
+      ta.remove();
+      return !!ok;
+    } catch (e) { return false; }
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(function () { return true; })
+        .catch(function () { return fallbackCopy(text); });
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+
+  // Inject low-specificity fallback styles (Part 1 CSS always wins thanks to :where)
+  function injectStyles() {
+    var st = document.createElement('style');
+    st.textContent =
+      ':where(.msg-user){margin-left:auto}' +
+      ':where(.msg-tools){display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}' +
+      ':where(.msg-tools button,.codehead button){font:inherit;font-size:12px;padding:4px 10px;border-radius:8px;border:1px solid rgba(128,128,128,.35);background:transparent;color:inherit;cursor:pointer}' +
+      ':where(.codehead){display:flex;align-items:center;justify-content:space-between;gap:8px}' +
+      ':where(.codeblock pre){margin:0;padding:10px 12px;overflow-x:auto;white-space:pre;font-size:13px;line-height:1.5}' +
+      ':where(.q2-text){white-space:pre-wrap;overflow-wrap:anywhere}' +
+      ':where(.q2-text code){font-family:ui-monospace,Menlo,Consolas,monospace;background:rgba(128,128,128,.18);padding:1px 5px;border-radius:4px}' +
+      ':where(.codeblock){margin:8px 0;border-radius:10px;overflow:hidden;border:1px solid rgba(128,128,128,.3)}' +
+      ':where(.hist-item){padding:10px 12px;border-bottom:1px solid rgba(128,128,128,.2);cursor:pointer}' +
+      ':where(.hist-date){font-size:11px;opacity:.65;margin-top:2px}' +
+      ':where(.msg-system .bubble){opacity:.85;font-size:.92em}';
+    document.head.appendChild(st);
+  }
+
+  /* ------------------------------------------------------------------
+   * Token estimation and context meter
+   * ------------------------------------------------------------------ */
+
+  // Bengali script ~2 chars/token, everything else ~4 chars/token
+  function estimateTokens(text) {
+    var s = String(text || '');
+    if (!s) return 0;
+    var bnCount = 0, other = 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c >= 0x0980 && c <= 0x09FF) bnCount++; else other++;
+    }
+    return Math.ceil(bnCount / 2 + other / 4);
+  }
+
+  function contextEstimate(extraText) {
+    var total = 0;
+    var b = readBible();
+    if (b.enabled && b.text.trim()) total += estimateTokens(b.text) + 8;
+    getHistoryList().forEach(function (m) { total += estimateTokens(m.content) + 4; });
+    var draft = inputEl ? inputEl.value : '';
+    if (draft) total += estimateTokens(draft);
+    if (extraText) total += estimateTokens(extraText) + 4;
+    return total;
+  }
+
+  // Update the meter; o.warn = show 90% warning toast, o.extra = in-flight text
+  function updateMeter(o) {
+    o = o || {};
+    var total = contextEstimate(o.extra || '');
+    try { setContextMeter(total, CTX_MAX); } catch (e) { /* ignore */ }
+    var ratio = total / CTX_MAX;
+    if (ratio >= 0.9) {
+      if (o.warn && !warned90) {
+        warned90 = true;
+        toast('কনটেক্সট প্রায় ভরে গেছে (' + num(Math.round(ratio * 100)) + '%)। ইতিহাস প্যানেল থেকে সংকুচিত করুন বা নতুন চ্যাট শুরু করুন।', 'warn', 6500);
+      }
+    } else if (ratio < 0.8) {
+      warned90 = false;
+    }
+    return total;
+  }
+
+  function updateMeterSoon() {
+    clearTimeout(meterTimer);
+    meterTimer = setTimeout(function () { updateMeter(); }, 250);
+  }
+
+  /* ------------------------------------------------------------------
+   * History helpers (item shape: {role, content, ts})
+   * ------------------------------------------------------------------ */
+
+  function getHistoryList() {
+    var h = [];
+    try { h = getHistory(); } catch (e) { h = []; }
+    if (!Array.isArray(h)) return [];
+    return h.filter(function (m) {
+      return m && typeof m.content === 'string' &&
+        (m.role === 'user' || m.role === 'assistant' || m.role === 'system');
+    });
+  }
+
+  function saveHistorySafe(list) {
+    try { saveHistory(list); return true; }
+    catch (e) {
+      toast('চ্যাট সংরক্ষণ করা যায়নি (জায়গা শেষ হতে পারে)। ইতিহাস থেকে ব্যাকআপ নিয়ে পুরনো চ্যাট মুছুন।', 'error', 6000);
+      return false;
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Story bible helpers
+   * ------------------------------------------------------------------ */
+
+  function readBible() {
+    var b = null;
+    try { b = getBible(); } catch (e) { b = null; }
+    if (typeof b === 'string') return { text: b, enabled: b.trim().length > 0 };
+    if (!b || typeof b !== 'object') return { text: '', enabled: false };
+    var raw = b.text;
+    if (raw === undefined) raw = b.content;
+    if (raw === undefined) raw = b.note;
+    if (raw === undefined) raw = b.body;
+    var text = raw == null ? '' : String(raw);
+    var flag = b.enabled;
+    if (flag === undefined) flag = b.on;
+    if (flag === undefined) flag = b.active;
+    if (flag === undefined) flag = b.pinned;
+    var enabled = flag === undefined ? text.trim().length > 0 : !!flag;
+    return { text: text, enabled: enabled };
+  }
+
+  // Persist bible defensively (saveBible signature may vary)
+  function persistBible(text, enabled) {
+    var payload = { text: text, enabled: enabled };
+    function matches() {
+      var r = readBible();
+      if (r.text !== text) return false;
+      return text.trim() ? r.enabled === enabled : true;
+    }
+    try { saveBible(payload); } catch (e) { /* try other form */ }
+    if (!matches()) {
+      try { saveBible(text, enabled); } catch (e) { /* ignore */ }
+    }
+    if (!matches()) {
+      try { store.set('bible', payload); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function updateBibleCount() {
+    var box = $('bibleCount');
+    var ta = $('bibleText');
+    if (!box || !ta) return;
+    var t = ta.value || '';
+    box.textContent = num(t.length) + ' অক্ষর · ≈' + num(estimateTokens(t)) + ' টোকেন';
+  }
+
+  function fillBibleUI() {
+    var b = readBible();
+    var ta = $('bibleText'), cb = $('bibleEnabled');
+    if (ta) ta.value = b.text;
+    if (cb) cb.checked = b.enabled;
+    updateBibleCount();
+  }
+
+  /* ------------------------------------------------------------------
+   * Reply cleaning: cut at <|im_end|>, strip fabricated next turns
+   * ------------------------------------------------------------------ */
+
+  // Index of a fabricated "user:" / "human:" turn outside code fences, or -1
+  function fabricatedIndex(t) {
+    var re = /\n[ \t]*(?:user|human)[ \t]*(?:[:：]|\n)/gi;
+    var m;
+    while ((m = re.exec(t)) !== null) {
+      var fences = (t.slice(0, m.index).match(/```/g) || []).length;
+      if (fences % 2 === 0) return m.index;
+    }
+    return -1;
+  }
+
+  function shouldStop(raw) {
+    for (var i = 0; i < STOP_MARKERS.length; i++) {
+      if (raw.indexOf(STOP_MARKERS[i]) >= 0) return true;
+    }
+    return fabricatedIndex(raw) >= 0;
+  }
+
+  // final=true: fully clean + trim; final=false: live view (hides partial markers)
+  function cleanReply(raw, final) {
+    var t = String(raw || '');
+    t = t.replace(/^\s*<\|im_start\|>\s*assistant[ \t]*\n?/, '');
+    var i = t.indexOf('<|im_end|>');
+    if (i >= 0) t = t.slice(0, i);
+    i = t.indexOf('<|im_start|>');
+    if (i >= 0) t = t.slice(0, i);
+    i = t.indexOf('<|endoftext|>');
+    if (i >= 0) t = t.slice(0, i);
+    var f = fabricatedIndex(t);
+    if (f >= 0) t = t.slice(0, f);
+    if (final) return t.trim();
+    // Live mode: hide a partially streamed marker at the very end
+    for (var m = 0; m < STOP_MARKERS.length; m++) {
+      var mk = STOP_MARKERS[m];
+      for (var k = mk.length - 1; k >= 2; k--) {
+        if (t.endsWith(mk.slice(0, k))) { t = t.slice(0, t.length - k); m = STOP_MARKERS.length; break; }
+      }
+    }
+    return t.replace(/^\s+/, '');
+  }
+
+  // Join previous text with a continuation
+  function joinText(prev, add) {
+    if (!add) return prev;
+    if (!prev) return add;
+    if (/\s$/.test(prev) || /^\s/.test(add)) return prev + add;
+    return prev + ' ' + add;
+  }
+
+  /* ------------------------------------------------------------------
+   * Message rendering
+   * ------------------------------------------------------------------ */
+
+  var EXT_MAP = {
+    python: 'py', py: 'py', json: 'json', javascript: 'js', js: 'js',
+    html: 'html', css: 'css', bash: 'sh', sh: 'sh', markdown: 'md', md: 'md'
+  };
+
+  function langExt(lang) { return EXT_MAP[String(lang || '').toLowerCase()] || 'txt'; }
+
+  // Split text into text blocks and fenced code blocks (unclosed fence = still streaming)
+  function parseBlocks(text) {
+    var out = [], buf = [], inCode = false, lang = '';
+    function flushText() {
+      var t = buf.join('\n').replace(/^\n+/, '').replace(/\s+$/, '');
+      if (t.trim()) out.push({ type: 'text', text: t });
+      buf = [];
+    }
+    var lines = String(text || '').split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var m = line.match(/^\s*```(.*)$/);
+      if (m) {
+        if (!inCode) {
+          flushText();
+          inCode = true;
+          lang = m[1].trim().split(/\s+/)[0].toLowerCase();
+          buf = [];
+          continue;
+        } else if (m[1].trim() === '') {
+          out.push({ type: 'code', lang: lang, code: buf.join('\n') });
+          buf = [];
+          inCode = false;
+          lang = '';
+          continue;
+        }
+      }
+      buf.push(line);
+    }
+    if (inCode) out.push({ type: 'code', lang: lang, code: buf.join('\n'), open: true });
+    else flushText();
+    return out;
+  }
+
+  // Escape then apply tiny inline formatting (headings, bold, inline code)
+  function formatInline(t) {
+    var s = esc(t);
+    s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+    s = s.replace(/^(#{1,6})[ \t]+(.+)$/gm, '<strong>$2</strong>');
+    s = s.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
+    return s;
+  }
+
+  function buildCodeBlock(lang, code) {
+    var wrap = document.createElement('div');
+    wrap.className = 'codeblock';
+    var head = document.createElement('div');
+    head.className = 'codehead';
+    var label = document.createElement('span');
+    label.textContent = lang || 'text';
+    var actions = document.createElement('span');
+    actions.style.cssText = 'display:inline-flex;gap:6px;';
+
+    var copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.textContent = '📋 কপি';
+    copyBtn.title = 'কোড কপি করুন';
+    copyBtn.addEventListener('click', function () {
+      copyText(code).then(function (ok) {
+        copyBtn.textContent = ok ? '✓ কপি হয়েছে' : 'কপি ব্যর্থ';
+        setTimeout(function () { copyBtn.textContent = '📋 কপি'; }, 1600);
+      });
+    });
+
+    var saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.textContent = '💾 ফাইল';
+    saveBtn.title = 'ফাইল হিসেবে সংরক্ষণ করুন';
+    saveBtn.addEventListener('click', function () {
+      var ext = langExt(lang);
+      var mime = ext === 'json' ? 'application/json' : 'text/plain';
+      downloadFile('code-' + Date.now() + '.' + ext, code, mime);
+    });
+
+    actions.appendChild(copyBtn);
+    actions.appendChild(saveBtn);
+    head.appendChild(label);
+    head.appendChild(actions);
+
+    var pre = document.createElement('pre');
+    var codeEl = document.createElement('code');
+    codeEl.textContent = code;
+    pre.appendChild(codeEl);
+    wrap.appendChild(head);
+    wrap.appendChild(pre);
+    return wrap;
+  }
+
+  // Render message content into a bubble (cursor=true shows a typing caret)
+  function renderContent(container, text, cursor) {
+    container.textContent = '';
+    var blocks = parseBlocks(text || '');
+    blocks.forEach(function (b) {
+      if (b.type === 'code') {
+        container.appendChild(buildCodeBlock(b.lang, b.code));
+      } else {
+        var d = document.createElement('div');
+        d.className = 'q2-text';
+        d.innerHTML = formatInline(b.text);
+        container.appendChild(d);
+      }
+    });
+    if (cursor) {
+      var c = document.createElement('span');
+      c.className = 'q2-cursor';
+      c.textContent = '▍';
+      var last = container.lastElementChild;
+      if (last && last.classList.contains('q2-text')) last.appendChild(c);
+      else container.appendChild(c);
+    }
+  }
+
+  function makeToolBtn(text, title, fn) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tool-btn';
+    b.textContent = text;
+    b.title = title;
+    b.addEventListener('click', fn);
+    return b;
+  }
+
+  // Tools row for assistant messages. Regenerate/Continue only make sense on the
+  // final reply, so they are shown there only (no dead buttons elsewhere).
+  function buildTools(content, isLast) {
+    var tools = document.createElement('div');
+    tools.className = 'msg-tools';
+    tools.appendChild(makeToolBtn('📋 কপি', 'উত্তর কপি করুন', function () {
+      copyText(content).then(function (ok) {
+        toast(ok ? 'উত্তর কপি হয়েছে।' : 'কপি করা যায়নি।', ok ? 'success' : 'error', 2000);
+      });
+    }));
+    if (isLast) {
+      tools.appendChild(makeToolBtn('🔄 পুনরায়', 'শেষ উত্তর আবার তৈরি করুন', regenerate));
+      tools.appendChild(makeToolBtn('➡️ চালিয়ে যান', 'উত্তরটি আরও লম্বা করুন', continueReply));
+    }
+    return tools;
+  }
+
+  // Build one message element (not yet attached)
+  function createMessageEl(role, content, o) {
+    o = o || {};
+    var msg = document.createElement('div');
+    var roleCls = role === 'user' ? 'msg-user user' : (role === 'system' ? 'msg-system system' : 'msg-assistant assistant');
+    msg.className = 'msg ' + roleCls + (o.error ? ' msg-error' : '');
+    msg.setAttribute('data-role', role);
+    if (o.idx !== undefined) msg.setAttribute('data-idx', String(o.idx));
+
+    var bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    if (o.error) {
+      bubble.style.borderColor = '#e5534b';
+      bubble.style.color = '#e5534b';
+      var e = document.createElement('div');
+      e.className = 'q2-text';
+      e.textContent = '⚠️ ' + content;
+      bubble.appendChild(e);
+    } else if (role === 'system') {
+      var tag = document.createElement('div');
+      tag.className = 'q2-text';
+      tag.innerHTML = '<strong>📌 পূর্ববর্তী কথোপকথনের সারাংশ</strong>';
+      bubble.appendChild(tag);
+      var body = document.createElement('div');
+      renderContent(body, content, false);
+      bubble.appendChild(body);
+    } else if (o.live) {
+      renderContent(bubble, '', true);
+    } else {
+      renderContent(bubble, content, false);
+    }
+    msg.appendChild(bubble);
+
+    var meta = document.createElement('div');
+    meta.className = 'msg-meta';
+    var who = o.error ? 'সিস্টেম' : (role === 'user' ? 'আপনি' : (role === 'system' ? 'সারাংশ' : 'Qwen'));
+    meta.textContent = who + (o.ts ? ' · ' + fmtTime(o.ts) : '');
+    msg.appendChild(meta);
+
+    if (role === 'assistant' && !o.error && !o.live) {
+      msg.appendChild(buildTools(content, !!o.isLast));
+    }
+    return msg;
+  }
+
+  function toggleEmpty(hasMessages) {
+    if (!emptyEl) return;
+    emptyEl.style.display = hasMessages ? 'none' : '';
+    emptyEl.hidden = !!hasMessages;
+  }
+
+  function clearChat() {
+    if (!chatEl) return;
+    Array.prototype.slice.call(chatEl.children).forEach(function (c) {
+      if (c !== emptyEl) c.remove();
+    });
+  }
+
+  function removeErrorBubbles() {
+    if (!chatEl) return;
+    Array.prototype.forEach.call(chatEl.querySelectorAll('.msg-error'), function (n) { n.remove(); });
+  }
+
+  function isNearBottom() {
+    if (!chatEl) return true;
+    if (chatEl.scrollHeight > chatEl.clientHeight + 4) {
+      return chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 140;
+    }
+    var de = document.documentElement;
+    return de.scrollHeight - window.scrollY - window.innerHeight < 140;
+  }
+
+  function scrollToBottom(force) {
+    if (!chatEl) return;
+    if (!force && !isNearBottom()) return;
+    chatEl.scrollTop = chatEl.scrollHeight;
+    if (chatEl.scrollHeight <= chatEl.clientHeight + 4) {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    }
+  }
+
+  // Add one bubble to the chat; returns the message element
+  function appendMessage(role, content, opts) {
+    if (!chatEl) return null;
+    var el = createMessageEl(role, content, opts);
+    chatEl.appendChild(el);
+    toggleEmpty(true);
+    scrollToBottom(true);
+    return el;
+  }
+
+  // Rebuild the whole chat from saved history
+  function renderHistory() {
+    if (!chatEl) return;
+    var h = getHistoryList();
+    clearChat();
+    var lastIsAssistant = h.length > 0 && h[h.length - 1].role === 'assistant';
+    h.forEach(function (m, i) {
+      chatEl.appendChild(createMessageEl(m.role, m.content, {
+        idx: i, ts: m.ts, isLast: lastIsAssistant && i === h.length - 1
+      }));
+    });
+    toggleEmpty(h.length > 0);
+    scrollToBottom(true);
+    renderHistoryList();
+    updateMeter();
+  }
+
+  /* ------------------------------------------------------------------
+   * Errors (plain Bengali)
+   * ------------------------------------------------------------------ */
+
+  function ChatError(kind, status, detail) {
+    var e = new Error(kind);
+    e.name = 'ChatError';
+    e.kind = kind;
+    e.status = status || 0;
+    e.detail = detail || '';
+    e.isChatError = true;
+    return e;
+  }
+
+  function errorText(e) {
+    var k = e && e.kind;
+    var code = e && e.status ? ' (কোড ' + bd(e.status) + ')' : '';
+    switch (k) {
+      case 'noaddr': return 'সার্ভারের ঠিকানা সেট করা নেই। সেটিংস খুলে Colab সার্ভারের ঠিকানা দিন।';
+      case 'offline': return 'সার্ভারের সাথে যোগাযোগ করা যাচ্ছে না। ইন্টারনেট এবং Colab চালু আছে কিনা দেখুন।';
+      case 'auth': return 'টোকেন ভুল অথবা অনুমতি নেই' + code + '। সেটিংসে সঠিক টোকেন দিন।';
+      case 'timeout': return 'সার্ভার সময়মতো উত্তর দেয়নি। কিছুক্ষণ পরে আবার চেষ্টা করুন।';
+      case 'notfound': return 'এই ঠিকানায় API পাওয়া যায়নি' + code + '। সার্ভারের ঠিকানা ঠিক আছে কিনা দেখুন।';
+      case 'context': return 'কথোপকথন খুব বড় হয়ে গেছে। ইতিহাস প্যানেল থেকে সংকুচিত করুন অথবা নতুন চ্যাট শুরু করুন।';
+      case 'stream': return 'সংযোগ মাঝপথে বিচ্ছিন্ন হয়ে গেছে। আবার চেষ্টা করুন।';
+      case 'empty': return 'মডেল কোনো উত্তর দেয়নি। আবার চেষ্টা করুন।';
+      case 'server': return 'সার্ভারে সমস্যা হয়েছে' + code + '। Colab চালু আছে কিনা দেখে আবার চেষ্টা করুন।';
+      default: return 'কিছু একটা সমস্যা হয়েছে' + (e && e.message ? ': ' + e.message : '।');
+    }
+  }
+
+  // Toast + an assistant-side error bubble that is never saved to history
+  function showError(e) {
+    var msg = errorText(e);
+    toast(msg, 'error', 5500);
+    appendMessage('assistant', msg, { error: true, ts: Date.now() });
+  }
+
+  // Checks before any request; shows error and returns false if not ready
+  function preflight() {
+    if (!settings || !String(settings.address || '').trim()) {
+      showError(ChatError('noaddr'));
+      return false;
+    }
+    if (navigator.onLine === false) {
+      showError(ChatError('offline'));
+      return false;
+    }
+    return true;
+  }
+
+  /* ------------------------------------------------------------------
+   * Request building
+   * ------------------------------------------------------------------ */
+
+  // Temperature: settings field if present, then stored preset, else 0.7
+  function getTemperature() {
+    var s = settings || {};
+    var v = s.temperature;
+    if (v === undefined || v === '') v = s.temp;
+    if (v !== undefined && v !== '' && isFinite(Number(v))) {
+      return Math.min(2, Math.max(0, Number(v)));
+    }
+    var p = s.preset;
+    if (p === undefined) p = s.sampling;
+    if (p === undefined) p = s.samplingPreset;
+    if (p === undefined) p = s.mode;
+    if (p === undefined) { try { p = store.get('preset', ''); } catch (e) { p = ''; } }
+    p = String(p || '').toLowerCase();
+    if (/creative|সৃজনশীল/.test(p)) return 0.8;
+    if (/precise|সুনির্দিষ্ট|নির্ভুল/.test(p)) return 0.2;
+    return 0.7;
+  }
+
+  function getMaxTokens() {
+    var n = parseInt(settings && settings.maxTokens, 10);
+    if (!isFinite(n) || n <= 0) n = 1024;
+    return Math.min(4096, Math.max(64, n));
+  }
+
+  // Drop the oldest messages if the prompt would not fit in the context window
+  function fitMessages(msgs) {
+    var budget = Math.max(600, CTX_MAX - getMaxTokens());
+    var trimmed = false;
+    function total() {
+      var t = 0;
+      msgs.forEach(function (m) { t += estimateTokens(m.content) + 4; });
+      return t;
+    }
+    function firstIdx() { return msgs[0] && msgs[0].role === 'system' ? 1 : 0; }
+    while (total() > budget && msgs.length - firstIdx() > 1) {
+      msgs.splice(firstIdx(), 1);
+      trimmed = true;
+      // Keep the conversation starting with a user turn
+      while (msgs.length - firstIdx() > 1 && msgs[firstIdx()].role !== 'user') msgs.splice(firstIdx(), 1);
+    }
+    return { messages: msgs, trimmed: trimmed };
+  }
+
+  // System message (bible + older summaries) first, then the conversation
+  function buildApiMessages(list, extraUser) {
+    var sys = [];
+    var b = readBible();
+    if (b.enabled && b.text.trim()) {
+      sys.push('নিচের স্টোরি বাইবেল সবসময় মেনে চলো:\n' + b.text.trim());
+    }
+    var msgs = [];
+    list.forEach(function (m) {
+      if (m.role === 'system') sys.push('পূর্ববর্তী কথোপকথনের সারাংশ:\n' + m.content);
+      else msgs.push({ role: m.role, content: m.content });
+    });
+    if (extraUser) msgs.push({ role: 'user', content: extraUser });
+    var out = [];
+    if (sys.length) out.push({ role: 'system', content: sys.join('\n\n') });
+    out = out.concat(msgs);
+    return fitMessages(out);
+  }
+
+  /* ------------------------------------------------------------------
+   * Network layer: SSE streaming with non-stream fallback
+   * ------------------------------------------------------------------ */
+
+  async function httpError(res) {
+    var body = '';
+    try { body = (await res.text()).slice(0, 500); } catch (e) { /* ignore */ }
+    var s = res.status;
+    if (s === 401 || s === 403) return ChatError('auth', s, body);
+    if (s === 404) return ChatError('notfound', s, body);
+    if (s === 408 || s === 504) return ChatError('timeout', s, body);
+    if (s >= 400 && s < 500 && /context|too long|too large|exceed|maximum/i.test(body)) return ChatError('context', s, body);
+    return ChatError('server', s, body);
+  }
+
+  // One POST to /v1/chat/completions. Writes received text into st.raw and
+  // calls onLive(st.raw). Throws ChatError on failure.
+  async function postChat(messages, stream, signal, st, onLive, over) {
+    over = over || {};
+    var ctrl = new AbortController();
+    var timedOut = false;
+    var timer = null;
+    function arm(ms) {
+      clearTimeout(timer);
+      timer = setTimeout(function () { timedOut = true; ctrl.abort(); }, ms);
+    }
+    function relay() { ctrl.abort(); }
+    function userAborted() { return !!(signal && signal.aborted); }
+    function wrapErr(e) {
+      if (e && e.isChatError) return e;
+      if (userAborted()) return ChatError('aborted');
+      if (timedOut) return ChatError('timeout');
+      if (e && e.name === 'AbortError') return ChatError('timeout');
+      if (e instanceof SyntaxError) return ChatError('server', 0);
+      if (e instanceof TypeError) return ChatError('offline');
+      return ChatError('stream');
+    }
+
+    if (signal) {
+      if (signal.aborted) throw ChatError('aborted');
+      signal.addEventListener('abort', relay, { once: true });
+    }
+
+    var payload = {
+      model: (settings && settings.model) || undefined,
+      messages: messages,
+      max_tokens: over.maxTokens || getMaxTokens(),
+      temperature: over.temperature !== undefined ? over.temperature : getTemperature(),
+      stream: !!stream
+    };
+
+    try {
+      arm(stream ? FIRST_BYTE_MS : TOTAL_MS);
+      var res;
+      try {
+        res = await fetch(apiUrl('/v1/chat/completions'), {
+          method: 'POST',
+          headers: apiHeaders(true),
+          body: JSON.stringify(payload),
+          signal: ctrl.signal
+        });
+      } catch (e) { throw wrapErr(e); }
+
+      if (!res.ok) throw await httpError(res);
+
+      var ct = (res.headers.get('content-type') || '').toLowerCase();
+      var isJson = ct.indexOf('text/event-stream') < 0 && ct.indexOf('json') >= 0;
+
+      // Non-stream request, or a server that ignored stream:true
+      if (!stream || isJson) {
+        var j;
+        try { j = await res.json(); } catch (e) { throw wrapErr(e); }
+        var ch = j && j.choices && j.choices[0];
+        if (!ch && j && j.error) {
+          throw ChatError('server', 0, String(j.error.message || ''));
+        }
+        var text = '';
+        if (ch) {
+          if (ch.message && ch.message.content != null) text = ch.message.content;
+          else if (ch.text != null) text = ch.text;
+        }
+        st.raw = String(text);
+        if (st.raw) onLive(st.raw);
+        return;
+      }
+
+      if (!res.body || !res.body.getReader) throw ChatError('stream');
+
+      var reader = res.body.getReader();
+      var dec = new TextDecoder('utf-8');
+      var buf = '';
+      var finished = false;
+
+      // Handle one SSE line; returns true when the stream is complete
+      var handle = function (line) {
+        line = line.trim();
+        if (line.indexOf('data:') !== 0) return false;
+        var data = line.slice(5).trim();
+        if (!data) return false;
+        if (data === '[DONE]') return true;
+        var j2;
+        try { j2 = JSON.parse(data); } catch (e) { return false; }
+        if (j2.error) throw ChatError('server', 0, String(j2.error.message || ''));
+        var c = j2.choices && j2.choices[0];
+        if (!c) return false;
+        var d = '';
+        if (c.delta && c.delta.content != null) d = c.delta.content;
+        else if (c.text != null) d = c.text;
+        else if (c.message && c.message.content != null) d = c.message.content;
+        if (d) {
+          st.raw += d;
+          onLive(st.raw);
+          if (shouldStop(st.raw)) return true; // model hit a stop marker / invented a turn
+        }
+        return false;
+      };
+
+      try {
+        while (!finished) {
+          var chunk = await reader.read();
+          if (chunk.done) break;
+          arm(IDLE_MS);
+          buf += dec.decode(chunk.value, { stream: true });
+          var nl;
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            var line = buf.slice(0, nl);
+            buf = buf.slice(nl + 1);
+            if (handle(line)) { finished = true; break; }
+          }
+        }
+        if (!finished && buf.trim()) handle(buf);
+      } catch (e) {
+        throw wrapErr(e);
+      } finally {
+        try { var p = reader.cancel(); if (p && p.catch) p.catch(function () {}); } catch (e2) { /* ignore */ }
+      }
+
+      if (!st.raw.trim()) throw ChatError('stream', 0, 'empty');
+    } finally {
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener('abort', relay);
+    }
+  }
+
+  // Get a full reply: stream first, retry once non-streamed on failure.
+  // Returns {text, aborted, interrupted}; throws ChatError if nothing usable.
+  async function getReply(messages, signal, onLive) {
+    var st = { raw: '' };
+    var interrupted = false;
+    try {
+      await postChat(messages, true, signal, st, onLive);
+    } catch (e) {
+      if (e.kind === 'aborted') {
+        return { text: cleanReply(st.raw, true), aborted: true, interrupted: false };
+      }
+      if (e.kind === 'auth' || e.kind === 'noaddr') throw e;
+      // Retry once without streaming
+      var backup = st.raw;
+      st.raw = '';
+      try {
+        await postChat(messages, false, signal, st, onLive);
+      } catch (e2) {
+        if (e2.kind === 'aborted') {
+          return { text: cleanReply(st.raw || backup, true), aborted: true, interrupted: false };
+        }
+        // Keep the partial text from the broken stream rather than losing it
+        if (backup && cleanReply(backup, true)) {
+          return { text: cleanReply(backup, true), aborted: false, interrupted: true };
+        }
+        throw e2;
+      }
+    }
+    var text = cleanReply(st.raw, true);
+    if (!text) throw ChatError('empty');
+    return { text: text, aborted: false, interrupted: interrupted };
+  }
+
+  // Live bubble painter, throttled so long answers stay smooth
+  function makeLive(bubble, compose, meterBase) {
+    var latest = '', scheduled = false, lastPaint = 0, lastMeter = 0, dead = false;
+    function paint() {
+      scheduled = false;
+      if (dead) return;
+      var stick = isNearBottom();
+      var cleaned = cleanReply(latest, false);
+      renderContent(bubble, compose(cleaned), true);
+      if (stick) scrollToBottom(true);
+      var now = Date.now();
+      if (now - lastMeter > 600) {
+        lastMeter = now;
+        updateMeter({ extra: (meterBase || '') + cleaned });
+      }
+      lastPaint = now;
+    }
+    return {
+      update: function (raw) {
+        latest = raw;
+        if (scheduled) return;
+        scheduled = true;
+        var wait = Math.max(0, 70 - (Date.now() - lastPaint));
+        setTimeout(function () { requestAnimationFrame(paint); }, wait);
+      },
+      cancel: function () { dead = true; }
+    };
+  }
+
+  // Run a generation into a bubble
+  async function generate(apiMessages, bubble, compose, meterBase) {
+    controller = new AbortController();
+    var live = makeLive(bubble, compose, meterBase);
+    try {
+      return await getReply(apiMessages, controller.signal, live.update);
+    } finally {
+      live.cancel();
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Busy state
+   * ------------------------------------------------------------------ */
+
+  function setBusy(b) {
+    busy = !!b;
+    try { setBackendBusy(busy); } catch (e) { /* ignore */ }
+    if (sendEl) sendEl.disabled = busy;
+    if (stopEl) {
+      if (busy) {
+        stopEl.hidden = false;
+        stopEl.style.display = '';
+        try {
+          if (getComputedStyle(stopEl).display === 'none') stopEl.style.display = 'inline-flex';
+        } catch (e) { /* ignore */ }
+      } else {
+        stopEl.style.display = 'none';
+      }
+    }
+  }
+
+  function stopGeneration() {
+    if (controller) { try { controller.abort(); } catch (e) { /* ignore */ } }
+  }
+
+  function autosize() {
+    if (!inputEl) return;
+    inputEl.style.height = 'auto';
+    inputEl.style.height = Math.min(inputEl.scrollHeight, 200) + 'px';
+  }
+
+  function busyToast() { toast('একটু অপেক্ষা করুন, উত্তর তৈরি হচ্ছে।', 'warn', 2200); }
+
+  /* ------------------------------------------------------------------
+   * Send / Regenerate / Continue
+   * ------------------------------------------------------------------ */
+
+  async function sendMessage() {
+    if (busy) { busyToast(); return; }
+    if (!inputEl) return;
+    var text = (inputEl.value || '').trim();
+    if (!text) return;
+    if (!preflight()) return;
+
+    var epoch = chatEpoch;
+    removeErrorBubbles();
+    var hist = getHistoryList();
+    var userItem = { role: 'user', content: text, ts: Date.now() };
+
+    inputEl.value = '';
+    autosize();
+    var userEl = appendMessage('user', text, { ts: userItem.ts });
+    var botEl = appendMessage('assistant', '', { live: true });
+    var bubble = botEl.querySelector('.bubble');
+
+    setBusy(true);
+    var result = null, error = null;
+    try {
+      var built = buildApiMessages(hist.concat([userItem]));
+      if (built.trimmed) toast('জায়গা কম থাকায় পুরনো কিছু বার্তা বাদ দিয়ে পাঠানো হয়েছে।', 'info', 3500);
+      result = await generate(built.messages, bubble, function (s) { return s; }, text);
+    } catch (e) {
+      error = e;
+    } finally {
+      setBusy(false);
+      controller = null;
+    }
+
+    if (epoch !== chatEpoch) return; // chat was cleared while generating
+
+    if (error || !result || !result.text) {
+      // Nothing usable: remove both bubbles, give the text back to the user
+      if (userEl) userEl.remove();
+      if (botEl) botEl.remove();
+      if (!inputEl.value.trim()) { inputEl.value = text; autosize(); }
+      if (error) showError(error);
+      else toast('থামানো হয়েছে।', 'info', 2000);
+      toggleEmpty(getHistoryList().length > 0 || !!chatEl.querySelector('.msg'));
+      updateMeter();
+      return;
+    }
+
+    var botItem = { role: 'assistant', content: result.text, ts: Date.now() };
+    saveHistorySafe(hist.concat([userItem, botItem]));
+    renderHistory();
+    updateMeter({ warn: true });
+    if (result.aborted) toast('থামানো হয়েছে — আংশিক উত্তর সংরক্ষিত হয়েছে।', 'info', 2800);
+    else if (result.interrupted) toast('সংযোগ বিচ্ছিন্ন হওয়ায় শুধু আংশিক উত্তর পাওয়া গেছে।', 'warn', 4000);
+  }
+
+  async function regenerate() {
+    if (busy) { busyToast(); return; }
+    var hist = getHistoryList();
+    var li = hist.length - 1;
+    if (li < 1 || hist[li].role !== 'assistant' || hist[li - 1].role !== 'user') {
+      toast('আবার তৈরি করার মতো কোনো উত্তর নেই।', 'warn');
+      return;
+    }
+    if (!preflight()) return;
+
+    var epoch = chatEpoch;
+    removeErrorBubbles();
+    var base = hist.slice(0, li);
+    var oldEl = chatEl.querySelector('.msg[data-idx="' + li + '"]');
+    if (oldEl) oldEl.remove();
+    var botEl = appendMessage('assistant', '', { live: true });
+    var bubble = botEl.querySelector('.bubble');
+
+    setBusy(true);
+    var result = null, error = null;
+    try {
+      var built = buildApiMessages(base);
+      result = await generate(built.messages, bubble, function (s) { return s; }, '');
+    } catch (e) {
+      error = e;
+    } finally {
+      setBusy(false);
+      controller = null;
+    }
+
+    if (epoch !== chatEpoch) return;
+
+    if (error || !result || !result.text) {
+      renderHistory(); // restores the previous reply untouched
+      if (error) showError(error);
+      else toast('থামানো হয়েছে — আগের উত্তর রাখা হয়েছে।', 'info', 2500);
+      return;
+    }
+    saveHistorySafe(base.concat([{ role: 'assistant', content: result.text, ts: Date.now() }]));
+    renderHistory();
+    updateMeter({ warn: true });
+    if (result.interrupted) toast('সংযোগ বিচ্ছিন্ন হওয়ায় শুধু আংশিক উত্তর পাওয়া গেছে।', 'warn', 4000);
+  }
+
+  async function continueReply() {
+    if (busy) { busyToast(); return; }
+    var hist = getHistoryList();
+    var li = hist.length - 1;
+    if (li < 0 || hist[li].role !== 'assistant') {
+      toast('চালিয়ে যাওয়ার মতো কোনো উত্তর নেই।', 'warn');
+      return;
+    }
+    if (!preflight()) return;
+
+    var epoch = chatEpoch;
+    removeErrorBubbles();
+    var prev = hist[li].content;
+    var targetEl = chatEl.querySelector('.msg[data-idx="' + li + '"]');
+    var bubble = targetEl ? targetEl.querySelector('.bubble') : null;
+    if (!bubble) {
+      renderHistory();
+      targetEl = chatEl.querySelector('.msg[data-idx="' + li + '"]');
+      bubble = targetEl ? targetEl.querySelector('.bubble') : null;
+    }
+    if (!bubble) return;
+
+    setBusy(true);
+    var result = null, error = null;
+    try {
+      var built = buildApiMessages(hist, CONTINUE_PROMPT);
+      result = await generate(built.messages, bubble, function (s) { return joinText(prev, s); }, '');
+    } catch (e) {
+      error = e;
+    } finally {
+      setBusy(false);
+      controller = null;
+    }
+
+    if (epoch !== chatEpoch) return;
+
+    if (error || !result || !result.text) {
+      renderHistory();
+      if (error) showError(error);
+      else toast('নতুন কিছু যোগ হয়নি।', 'info', 2500);
+      return;
+    }
+    var updated = hist.slice();
+    updated[li] = { role: 'assistant', content: joinText(prev, result.text), ts: hist[li].ts || Date.now() };
+    saveHistorySafe(updated);
+    renderHistory();
+    updateMeter({ warn: true });
+    if (result.interrupted) toast('সংযোগ বিচ্ছিন্ন হওয়ায় শুধু আংশিক অংশ যোগ হয়েছে।', 'warn', 4000);
+  }
+
+  /* ------------------------------------------------------------------
+   * Compress: summarize older half into one system summary message
+   * ------------------------------------------------------------------ */
+
+  async function compressHistory() {
+    if (busy) { busyToast(); return; }
+    var h = getHistoryList();
+    if (h.length < 4) { toast('সংকুচিত করার মতো যথেষ্ট বার্তা নেই।', 'info'); return; }
+
+    // Choose a cut point near the middle so the kept part starts with a user turn
+    var mid = Math.floor(h.length / 2);
+    var k = mid;
+    while (k < h.length && h[k].role !== 'user') k++;
+    if (k >= h.length) {
+      k = mid - 1;
+      while (k > 0 && h[k].role !== 'user') k--;
+    }
+    if (k < 1 || k >= h.length) { toast('সংকুচিত করার মতো যথেষ্ট বার্তা নেই।', 'info'); return; }
+    if (!preflight()) return;
+
+    var ok = await confirmAsk('পুরনো অর্ধেক বার্তা একটি ছোট সারাংশে বদলে যাবে। এগিয়ে যাবেন?');
+    if (!ok) return;
+
+    var older = h.slice(0, k);
+    var keep = h.slice(k);
+
+    // Build a compact transcript (code blocks shortened)
+    var labelOf = { user: 'ব্যবহারকারী', assistant: 'সহকারী', system: 'আগের সারাংশ' };
+    var transcript = older.map(function (m) {
+      var c = m.content.replace(/```([^\n`]*)\n([\s\S]*?)(```|$)/g, function (_, lang, body) {
+        return '[কোড: ' + (String(lang).trim() || 'text') + ', ' + (body.split('\n').length) + ' লাইন]';
+      });
+      return labelOf[m.role] + ': ' + c;
+    }).join('\n\n');
+    var est = estimateTokens(transcript);
+    if (est > 2600) transcript = transcript.slice(0, Math.floor(transcript.length * 2600 / est));
+
+    var msgs = [
+      { role: 'system', content: 'তুমি একজন দক্ষ সারাংশ লেখক। কথোপকথনের সারাংশ বাংলায়, সংক্ষিপ্ত তালিকা আকারে লেখো। চরিত্র, সিদ্ধান্ত, গুরুত্বপূর্ণ তথ্য, নাম ও অসমাপ্ত কাজ বাদ দেবে না। নতুন কিছু বানাবে না।' },
+      { role: 'user', content: 'নিচের কথোপকথনের সারাংশ লেখো:\n\n' + transcript }
+    ];
+
+    var epoch = chatEpoch;
+    var before = contextEstimate('');
+    controller = new AbortController();
+    setBusy(true);
+    toast('সংকুচিত করা হচ্ছে…', 'info', 2500);
+    var st = { raw: '' };
+    var error = null, aborted = false;
+    try {
+      await postChat(msgs, false, controller.signal, st, function () {}, { maxTokens: 500, temperature: 0.2 });
+    } catch (e) {
+      if (e.kind === 'aborted') aborted = true; else error = e;
+    } finally {
+      setBusy(false);
+      controller = null;
+    }
+
+    if (epoch !== chatEpoch) return;
+    if (aborted) { toast('সংকুচিত করা থামানো হয়েছে।', 'info'); return; }
+    if (error) { showError(error); return; }
+    var summary = cleanReply(st.raw, true);
+    if (!summary) { showError(ChatError('empty')); return; }
+
+    var next = [{ role: 'system', content: summary, ts: Date.now() }].concat(keep);
+    saveHistorySafe(next);
+    renderHistory();
+    var after = contextEstimate('');
+    warned90 = false;
+    toast('সংকুচিত হয়েছে: ≈' + num(before) + ' থেকে ≈' + num(after) + ' টোকেন।', 'success', 4000);
+  }
+
+  /* ------------------------------------------------------------------
+   * History panel
+   * ------------------------------------------------------------------ */
+
+  function firstLine(text) {
+    var lines = String(text).split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i].replace(/```/g, '').replace(/[#*`]/g, '').trim();
+      if (l) return l.length > 80 ? l.slice(0, 80) + '…' : l;
+    }
+    return '(খালি)';
+  }
+
+  function flashEl(el) {
+    el.style.transition = 'box-shadow .3s';
+    el.style.boxShadow = '0 0 0 2px #f5a623';
+    setTimeout(function () { el.style.boxShadow = ''; }, 1500);
+  }
+
+  function gotoMessage(idx) {
+    safeClosePanel();
+    setTimeout(function () {
+      var el = chatEl.querySelector('.msg[data-idx="' + idx + '"]');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        flashEl(el);
+      }
+    }, 150);
+  }
+
+  function renderHistoryList() {
+    var list = $('histList');
+    if (!list) return;
+    var searchEl = $('histSearch');
+    var q = ((searchEl && searchEl.value) || '').trim().toLowerCase();
+    var h = getHistoryList();
+    var itemTag = (list.tagName === 'UL' || list.tagName === 'OL') ? 'li' : 'div';
+    var icons = { user: '🧑', assistant: '🤖', system: '📌' };
+    list.textContent = '';
+    var shown = 0;
+    for (var i = h.length - 1; i >= 0; i--) {
+      var m = h[i];
+      if (q && m.content.toLowerCase().indexOf(q) < 0) continue;
+      (function (idx, msg) {
+        var item = document.createElement(itemTag);
+        item.className = 'hist-item';
+        item.setAttribute('role', 'button');
+        item.tabIndex = 0;
+        var title = document.createElement('div');
+        title.className = 'hist-title';
+        title.textContent = icons[msg.role] + ' ' + firstLine(msg.content);
+        var date = document.createElement('div');
+        date.className = 'hist-date';
+        date.textContent = msg.ts ? fmtDateTime(msg.ts) : '';
+        item.appendChild(title);
+        item.appendChild(date);
+        item.addEventListener('click', function () { gotoMessage(idx); });
+        item.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); gotoMessage(idx); }
+        });
+        list.appendChild(item);
+      })(i, m);
+      shown++;
+    }
+    var empty = $('histEmpty');
+    if (empty) {
+      empty.style.display = shown ? 'none' : '';
+      empty.hidden = !!shown;
+    }
+  }
+
+  function exportHistory() {
+    var h = getHistoryList();
+    if (!h.length) { toast('এক্সপোর্ট করার মতো কোনো চ্যাট নেই।', 'info'); return; }
+    var d = new Date();
+    var name = 'qwen-chat-backup-' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) +
+      '-' + pad2(d.getHours()) + pad2(d.getMinutes()) + '.json';
+    var data = { app: 'qwen-chat', version: 1, exportedAt: d.toISOString(), history: h };
+    downloadFile(name, JSON.stringify(data, null, 2), 'application/json');
+    toast('ব্যাকআপ ডাউনলোড হয়েছে।', 'success');
+  }
+
+  function importHistoryFile(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onerror = function () { toast('ফাইল পড়া যায়নি।', 'error'); };
+    reader.onload = async function () {
+      var data;
+      try { data = JSON.parse(String(reader.result)); }
+      catch (e) { toast('ফাইলটি সঠিক JSON নয়।', 'error'); return; }
+      var arr = Array.isArray(data) ? data : (data && Array.isArray(data.history) ? data.history : null);
+      if (!arr) { toast('ব্যাকআপ ফাইলের ফরম্যাট চেনা যায়নি।', 'error'); return; }
+      var items = arr.filter(function (m) {
+        return m && typeof m.content === 'string' && m.content &&
+          (m.role === 'user' || m.role === 'assistant' || m.role === 'system');
+      }).map(function (m) {
+        return { role: m.role, content: m.content, ts: Number(m.ts) || Date.now() };
+      });
+      if (!items.length) { toast('ফাইলে কোনো বৈধ বার্তা পাওয়া যায়নি।', 'error'); return; }
+      if (getHistoryList().length) {
+        var ok = await confirmAsk('বর্তমান চ্যাট মুছে ব্যাকআপ থেকে ' + num(items.length) + 'টি বার্তা ফিরিয়ে আনবেন?');
+        if (!ok) return;
+      }
+      stopGeneration();
+      chatEpoch++;
+      saveHistorySafe(items);
+      renderHistory();
+      toast('ব্যাকআপ ফিরিয়ে আনা হয়েছে।', 'success');
+    };
+    reader.readAsText(file);
+  }
+
+  async function clearAllHistory() {
+    if (!getHistoryList().length) { toast('ইতিহাস আগে থেকেই খালি।', 'info'); return; }
+    var ok = await confirmAsk('পুরো চ্যাট ইতিহাস মুছে ফেলবেন? এটি ফেরানো যাবে না।');
+    if (!ok) return;
+    stopGeneration();
+    chatEpoch++;
+    saveHistorySafe([]);
+    renderHistory();
+    toast('ইতিহাস মুছে ফেলা হয়েছে।', 'success');
+  }
+
+  async function newChat() {
+    if (!getHistoryList().length) {
+      removeErrorBubbles();
+      toast('চ্যাট আগে থেকেই খালি।', 'info', 2000);
+      if (inputEl) inputEl.focus();
+      return;
+    }
+    var ok = await confirmAsk('নতুন চ্যাট শুরু করলে বর্তমান কথোপকথন মুছে যাবে। (আগের ইতিহাস এক্সপোর্ট করে রাখতে পারেন।)');
+    if (!ok) return;
+    // Stop any running generation, wipe stored history and reset the view
+    try { stopGeneration(); } catch (e) {}
+    saveHistory([]);
+    renderHistory();
+    toast('নতুন চ্যাট শুরু হয়েছে', 'ok');
+    var ni = $('input');
+    if (ni) ni.focus();
+  }
+
+  // ---------- Small helpers (Part 3) ----------
+  // Safe event binding: does nothing if the element is missing
+  function p3on(id, evt, fn) {
+    var el = $(id);
+    if (el) el.addEventListener(evt, fn);
+  }
+  // Trimmed value of a field, empty string if missing
+  function p3val(id) {
+    var el = $(id);
+    return el && el.value ? String(el.value).trim() : '';
+  }
+  // Put a prompt into the composer, close the panel, focus and autosize
+  function p3usePrompt(text) {
+    var el = $('input');
+    if (!el) return;
+    el.value = text;
+    try { closePanel(); } catch (e) {}
+    el.focus();
+    if (typeof autosize === 'function') { try { autosize(el); } catch (e2) { try { autosize(); } catch (e3) {} } }
+    else { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 200) + 'px'; }
+  }
+
+  // ---------- Template: Story ----------
+  p3on('tplUseStory', 'click', function () {
+    var genre = p3val('tplStoryGenre') || 'ড্রামা';
+    var setting = p3val('tplStorySetting') || 'নির্দিষ্ট করা নেই';
+    var chars = p3val('tplStoryChars') || 'নির্দিষ্ট করা নেই';
+    var plot = p3val('tplStoryPlot') || 'নির্দিষ্ট করা নেই';
+    var len = p3val('tplStoryLength') || 'মাঝারি';
+    var t = 'তুমি একজন দক্ষ গল্পকার ও চিত্রনাট্যকার। নিচের তথ্য অনুযায়ী কাজ করো।\n\n' +
+      'ঘরানা: ' + genre + '\n' +
+      'পটভূমি: ' + setting + '\n' +
+      'চরিত্র: ' + chars + '\n' +
+      'কাহিনির সারাংশ: ' + plot + '\n' +
+      'দৈর্ঘ্য: ' + len + '\n\n' +
+      'ধাপে ধাপে উত্তর দাও:\n' +
+      '১) প্রথমে গল্পের বিট (beats) — শুরু, মোড়, চরম মুহূর্ত ও সমাপ্তি সংক্ষেপে সাজিয়ে লেখো।\n' +
+      '২) তারপর প্রতিটি বিটের জন্য শট লিস্ট (shot list) — শট নম্বর, ক্যামেরা অ্যাঙ্গেল, কাজ/সংলাপ ও সময়কাল সহ।\n' +
+      '৩) সবশেষে দৃশ্যটি তৈরির জন্য সিন কোড (scene code) লেখো, কোডে প্রয়োজনীয় মন্তব্য রাখো।\n\n' +
+      'উত্তর বাংলায় দাও।';
+    p3usePrompt(t);
+  });
+
+  // ---------- Template: Code / Blender GLB ----------
+  p3on('tplUseCode', 'click', function () {
+    var lang = p3val('tplCodeLang') || 'Python';
+    var task = p3val('tplCodeTask') || 'লেখা';
+    var src = p3val('tplCodeSrc');
+    var desc = p3val('tplCodeDesc') || 'নির্দিষ্ট করা নেই';
+    var t = 'তুমি একজন অভিজ্ঞ সফটওয়্যার ইঞ্জিনিয়ার। ভাষা/টুল: ' + lang + '\nকাজ: ' + task + '\nবিবরণ: ' + desc + '\n';
+    if (src) t += '\nবর্তমান কোড:\n```\n' + src + '\n```\n';
+    // Blender / GLB specific instructions
+    if (/blender|glb|gltf|bpy/i.test(lang + ' ' + task + ' ' + desc)) {
+      t += '\nএটি Blender কাজ: এমন একটি সম্পূর্ণ bpy স্ক্রিপ্ট লেখো যা সিন পরিষ্কার করে মডেল তৈরি করে ম্যাটেরিয়াল দেয় এবং bpy.ops.export_scene.gltf দিয়ে .glb ফাইল এক্সপোর্ট করে (export_format=\'GLB\'). আউটপুট পাথ সহজে বদলানো যায় এমন ভ্যারিয়েবলে রাখো।\n';
+    }
+    t += '\nনির্দেশনা: সম্পূর্ণ, চালানোর উপযোগী কোড দাও; গুরুত্বপূর্ণ অংশে ইংরেজি মন্তব্য রাখো; শেষে সংক্ষেপে বাংলায় ব্যাখ্যা করো ও কীভাবে চালাতে হবে লেখো।';
+    p3usePrompt(t);
+  });
+
+  // ---------- Template: Text tools ----------
+  p3on('tplUseText', 'click', function () {
+    var task = p3val('tplTextTask') || 'পুনর্লিখন';
+    var body = p3val('tplTextBody');
+    var level = p3val('tplTextLevel') || 'সাধারণ';
+    var t = 'তুমি একজন দক্ষ ভাষা-সম্পাদক। কাজ: ' + task + '\nস্তর/ধরন: ' + level + '\n\n' +
+      'নিচের লেখাটির ক্ষেত্রে কাজটি করো (পুনর্লিখন, অনুবাদ বা সারসংক্ষেপ — যেটি কাজে বলা আছে)। মূল অর্থ অক্ষুণ্ণ রাখো এবং স্বাভাবিক ভাষা ব্যবহার করো।\n\n' +
+      'লেখা:\n"""\n' + body + '\n"""';
+    p3usePrompt(t);
+  });
+
+  // ---------- Bible wiring ----------
+  p3on('bibleSave', 'click', function () {
+    persistBible();
+    toast('স্টোরি বাইবেল সংরক্ষিত হয়েছে', 'ok');
+  });
+  p3on('bibleClear', 'click', function () {
+    var bt = $('bibleText');
+    if (bt) bt.value = '';
+    persistBible();
+    updateBibleCount();
+    toast('স্টোরি বাইবেল মুছে ফেলা হয়েছে', 'ok');
+  });
+  p3on('bibleText', 'input', function () { updateBibleCount(); });
+  p3on('bibleEnabled', 'change', function () { persistBible(); });
+
+  // ---------- Colab button ----------
+  p3on('btnColab', 'click', function () {
+    var url = settings && settings.notebook ? String(settings.notebook).trim() : '';
+    if (url) window.open(url, '_blank', 'noopener');
+    else toast('সেটিংসে Colab নোটবুকের লিংক দিন', 'warn');
+  });
+
+  // ---------- Toolbar ----------
+  p3on('btnTemplates', 'click', function () { openPanel('templatesPanel'); });
+  p3on('btnBible', 'click', function () { fillBibleUI(); openPanel('biblePanel'); });
+  p3on('btnHistory', 'click', function () { renderHistoryList(); openPanel('historyPanel'); });
+  p3on('btnSettings', 'click', function () { openPanel('settingsPanel'); });
+
+  // ---------- History wiring ----------
+  p3on('histExport', 'click', function () { exportHistory(); });
+  p3on('histImportBtn', 'click', function () {
+    var f = $('histImportFile');
+    if (f) f.click();
+  });
+  p3on('histImportFile', 'change', function (e) { importHistoryFile(e); });
+  p3on('histClear', 'click', function () { clearAllHistory(); });
+  p3on('histSearch', 'input', function () { renderHistoryList(p3val('histSearch')); });
+  p3on('newChatBtn', 'click', function () { newChat(); });
+
+  // ---------- Composer wiring ----------
+  p3on('sendBtn', 'click', function () { sendMessage(); });
+  p3on('stopBtn', 'click', function () { stopGeneration(); });
+  p3on('input', 'keydown', function (e) {
+    // Enter sends, Shift+Enter inserts a newline (ignore IME composition)
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+  p3on('input', 'input', function () {
+    if (typeof autosize === 'function') {
+      try { autosize(this); } catch (e) {}
+    }
+  });
+
+  // ---------- Boot ----------
+  fillBibleUI();
+  renderHistory();
+  updateMeter();
+
+  // Register service worker only on http(s)
+  try {
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    }
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
